@@ -230,47 +230,71 @@ git clone https://github.com/zetaai-labs/Smart-Energy-AI-.git
 cd Smart-Energy-AI-
 ```
 
-### 2. Backend setup
+### 2. Backend setup (FastAPI)
+
+Open a terminal at the repository root, then run:
 
 ```bash
 cd backend
-
-python -m venv venv
 ```
 
-**Windows PowerShell:**
-
-```powershell
-.\venv\Scripts\Activate.ps1
-```
-
-**Install dependencies** (after `requirements.txt` is created):
+Create the virtual environment (skip this step if `backend/.venv` already exists):
 
 ```bash
-pip install -r requirements.txt
+python -m venv .venv
 ```
 
-Create your local environment file from the example:
+**Activate the virtual environment**
+
+Git Bash:
+
+```bash
+source .venv/Scripts/activate
+```
+
+Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Install the backend dependencies:
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+If `backend/.env.example` exists, create your local environment file and add the required values:
+
+Git Bash:
+
+```bash
+cp .env.example .env
+```
+
+Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Configure the required environment variables before running the backend.
+Do not commit `.env` or place real API keys and passwords in source control.
 
-When the FastAPI application is implemented, the planned local server command is:
+**Start the FastAPI backend** from inside the `backend/` directory, with the virtual environment activated:
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-API documentation will be available at:
+The backend will run locally at:
 
-`http://localhost:8000/docs`
+- API base: `http://127.0.0.1:8000`
+- Swagger API documentation: `http://127.0.0.1:8000/docs`
+- ReDoc API documentation: `http://127.0.0.1:8000/redoc`
+- Health check (if the `/health` route is enabled): `http://127.0.0.1:8000/health`
 
-Health check:
-
-`http://localhost:8000/health`
+Keep this terminal open while using the backend. To stop the server, press `Ctrl+C`.
 
 ### 3. Frontend setup
 
