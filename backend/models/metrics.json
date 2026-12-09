@@ -1,0 +1,198 @@
+{
+  "maintenance": {
+    "version": "pdm-20261209-1358",
+    "trained_at": "2026-12-09T13:58:06+00:00",
+    "training_data": {
+      "source": "ml/maintenance/degradation.py run-to-failure simulation",
+      "days_per_machine": 365,
+      "machines": [
+        "P-101",
+        "P-102",
+        "C-201",
+        "H-301",
+        "M-401"
+      ],
+      "rows": 43160,
+      "failures": 86,
+      "positive_rate": 0.0478,
+      "split": "time-based, first 75% train / rest test"
+    },
+    "features": [
+      "temperature_dev",
+      "vibration_dev",
+      "power_kw_dev",
+      "pressure_dev",
+      "flow_rate_dev",
+      "temperature_d1h",
+      "temperature_d6h",
+      "temperature_d24h",
+      "vibration_d1h",
+      "vibration_d6h",
+      "vibration_d24h",
+      "power_kw_d1h",
+      "power_kw_d6h",
+      "power_kw_d24h",
+      "pressure_d1h",
+      "pressure_d6h",
+      "pressure_d24h",
+      "flow_rate_d1h",
+      "flow_rate_d6h",
+      "flow_rate_d24h",
+      "type_pump",
+      "type_compressor",
+      "type_heat_exchanger",
+      "type_motor"
+    ],
+    "failure_model": {
+      "chosen": "xgboost",
+      "threshold": 0.45,
+      "comparison": {
+        "xgboost": {
+          "threshold": 0.45,
+          "accuracy": 0.9878,
+          "precision": 0.8843,
+          "recall": 0.8492,
+          "f1": 0.8664,
+          "roc_auc": 0.9965,
+          "events": {
+            "failures_in_test": 21,
+            "failures_warned": 21,
+            "warning_rate": 1.0,
+            "median_lead_time_h": 23.0,
+            "false_alarms_per_machine_week": 0.034
+          },
+          "no_history": {
+            "accuracy": 0.9867,
+            "precision": 0.8704,
+            "recall": 0.8393,
+            "f1": 0.8545,
+            "roc_auc": 0.9953
+          }
+        },
+        "random_forest": {
+          "threshold": 0.55,
+          "accuracy": 0.9825,
+          "precision": 0.7739,
+          "recall": 0.8829,
+          "f1": 0.8248,
+          "roc_auc": 0.9954,
+          "events": {
+            "failures_in_test": 21,
+            "failures_warned": 21,
+            "warning_rate": 1.0,
+            "median_lead_time_h": 24.0,
+            "false_alarms_per_machine_week": 0.137
+          }
+        }
+      }
+    },
+    "rul_model": {
+      "mae_h_all": 39.05,
+      "mae_h_last_72h": 34.9,
+      "cap_h": 240
+    },
+    "simulator_check": {
+      "source": "data/history.csv (team simulator, 7 days)",
+      "rows": [
+        {
+          "asset_id": "P-101",
+          "fault_mode": "normal",
+          "hours": 157,
+          "max_prob": 0.002,
+          "alarm_hours_pct": 0.0
+        },
+        {
+          "asset_id": "P-101",
+          "fault_mode": "pump_cavitation",
+          "hours": 12,
+          "max_prob": 1.0,
+          "alarm_hours_pct": 75.0
+        },
+        {
+          "asset_id": "P-102",
+          "fault_mode": "normal",
+          "hours": 139,
+          "max_prob": 0.003,
+          "alarm_hours_pct": 0.0
+        },
+        {
+          "asset_id": "P-102",
+          "fault_mode": "pump_cavitation",
+          "hours": 12,
+          "max_prob": 1.0,
+          "alarm_hours_pct": 75.0
+        },
+        {
+          "asset_id": "P-102",
+          "fault_mode": "sensor_drift",
+          "hours": 18,
+          "max_prob": 0.852,
+          "alarm_hours_pct": 44.4
+        },
+        {
+          "asset_id": "C-201",
+          "fault_mode": "compressor_surge",
+          "hours": 11,
+          "max_prob": 0.998,
+          "alarm_hours_pct": 72.7
+        },
+        {
+          "asset_id": "C-201",
+          "fault_mode": "normal",
+          "hours": 141,
+          "max_prob": 0.002,
+          "alarm_hours_pct": 0.0
+        },
+        {
+          "asset_id": "C-201",
+          "fault_mode": "sensor_drift",
+          "hours": 17,
+          "max_prob": 0.323,
+          "alarm_hours_pct": 0.0
+        },
+        {
+          "asset_id": "H-301",
+          "fault_mode": "heat_exchanger_fouling",
+          "hours": 39,
+          "max_prob": 0.974,
+          "alarm_hours_pct": 82.1
+        },
+        {
+          "asset_id": "H-301",
+          "fault_mode": "normal",
+          "hours": 130,
+          "max_prob": 0.003,
+          "alarm_hours_pct": 0.0
+        },
+        {
+          "asset_id": "M-401",
+          "fault_mode": "motor_bearing_wear",
+          "hours": 21,
+          "max_prob": 1.0,
+          "alarm_hours_pct": 85.7
+        },
+        {
+          "asset_id": "M-401",
+          "fault_mode": "normal",
+          "hours": 148,
+          "max_prob": 0.002,
+          "alarm_hours_pct": 0.0
+        }
+      ]
+    },
+    "train_seconds": 26.5
+  },
+  "forecast": {
+    "version": "energy-20261209-1354",
+    "trained_at": "2026-12-09T13:54:57+00:00",
+    "data_source": "simulated history (database has < 14 days of readings)",
+    "history_hours": 2160,
+    "history_end": "2026-12-09T13:00:00+00:00",
+    "mape_7d_holdout_pct": 1.44,
+    "interval_coverage_pct": 91.1,
+    "interval_width_pct": 90,
+    "peak_threshold_kw": 2541.9,
+    "mean_kw": 2345.6,
+    "train_seconds": 2.0
+  }
+}

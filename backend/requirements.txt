@@ -13,3 +13,5 @@ pwdlib[argon2]
 python-multipart
 email-validator
 pandas
+# copilot (chunking; light, needed by tests)
+langchain-text-splitters>=0.3.0
