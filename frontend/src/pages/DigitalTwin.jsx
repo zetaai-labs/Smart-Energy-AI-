@@ -18,7 +18,7 @@ export default function DigitalTwin() {
       <PageHeader title="Digital Twin" subtitle="Plant layout with each asset in its live status colour. Click an asset for details." />
       <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
         <Card className="flex flex-col p-4">
-          <div className="min-h-[380px] flex-1">
+          <div className="min-h-95 flex-1">
             <Twin2D assets={assets} statuses={statuses} onSelect={openAsset} />
           </div>
           <div className="mt-3 flex flex-wrap gap-4 border-t border-slate-100 pt-3 text-xs text-slate-600">
