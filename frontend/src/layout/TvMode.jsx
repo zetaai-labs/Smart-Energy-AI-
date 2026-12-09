@@ -42,10 +42,10 @@ export default function TvMode() {
   if (!tv) return null
   const page = NAV.find((n) => n.to === pathname)
   return (
-    <div className="fixed right-4 top-4 z-[65] flex items-center gap-3 rounded-full border border-white/10 bg-black/60 py-1.5 pl-4 pr-1.5 text-xs text-slate-300 backdrop-blur-xl">
-      <span className="h-2 w-2 rounded-full bg-critical blink" /> TV mode · {page?.label}
+    <div className="fixed right-4 top-4 z-[65] flex items-center gap-3 rounded-full border border-slate-200 bg-white py-1.5 pl-4 pr-1.5 text-xs text-slate-700 shadow-sm">
+      <span className="h-2 w-2 rounded-full bg-critical" /> TV mode · {page?.label}
       <span className="font-mono text-slate-500">next in {left}s</span>
-      <button onClick={() => setTv(false)} className="rounded-full p-1.5 hover:bg-white/10" aria-label="Exit TV mode">
+      <button onClick={() => setTv(false)} className="rounded-full p-1.5 hover:bg-slate-100" aria-label="Exit TV mode">
         <X size={14} />
       </button>
     </div>

@@ -11,20 +11,14 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
-    "@fontsource-variable/jetbrains-mono": "^5.3.1",
-    "@fontsource-variable/space-grotesk": "^5.3.1",
-    "@react-three/drei": "^10.7.9",
-    "@react-three/fiber": "^9.8.2",
     "@tanstack/react-query": "^5.108.7",
     "cmdk": "^1.1.1",
     "echarts": "^6.1.0",
     "lucide-react": "^1.89.0",
-    "motion": "^15.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
     "sonner": "^2.0.8",
-    "three": "^0.187.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

@@ -78,7 +78,7 @@ function useLocalAlertEngine() {
   }, [])
 }
 
-// Global alert loop: polls alerts, rings + glows on new critical alerts on any page.
+// Global alert loop: polls alerts, rings + shows a popup on new critical alerts on any page.
 export default function AlertWatcher() {
   const navigate = useNavigate()
   const critical = useAlertStore((s) => s.critical)

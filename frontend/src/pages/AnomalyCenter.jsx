@@ -9,23 +9,23 @@ import { AXIS, GRID, LEGEND, TOOLTIP } from '../lib/chartTheme'
 import { SEVERITY } from '../lib/severity'
 import { useLive, useUi } from '../store/live'
 
-const PALETTE = ['#22D3EE', '#3B82F6', '#A78BFA', '#F472B6', '#34D399', '#FBBF24', '#FB923C', '#94A3B8']
+const PALETTE = ['#2563EB', '#0EA5E9', '#7C3AED', '#DB2777', '#059669', '#D97706', '#EA580C', '#64748B']
 const TYPE_LABEL = {
   leak: 'Leak', overheating: 'Overheating', high_vibration: 'High vibration', pressure_anomaly: 'Pressure anomaly',
   flow_anomaly: 'Flow anomaly', energy_spike: 'Energy spike', stuck_sensor: 'Stuck sensor',
 }
 
-// Same bands as the severity chips: normal stays dark, only flagged hours light up
+// Same bands as the severity chips: normal stays pale, only flagged hours are coloured
 const HEAT_SCALE = {
   type: 'piecewise', orient: 'horizontal', left: 'center', bottom: 0, itemWidth: 14, itemHeight: 10,
-  textStyle: { color: '#94A3B8', fontSize: 10 },
+  textStyle: { color: '#64748B', fontSize: 10 },
   pieces: [
-    { lt: 0.45, label: 'normal', color: '#0F2A3D' },
-    { gte: 0.45, lt: 0.6, label: 'elevated', color: '#155E75' },
-    { gte: 0.6, lt: 0.7, label: 'low', color: '#38BDF8' },
-    { gte: 0.7, lt: 0.8, label: 'medium', color: '#F59E0B' },
-    { gte: 0.8, lt: 0.9, label: 'high', color: '#F97316' },
-    { gte: 0.9, label: 'critical', color: '#EF4444' },
+    { lt: 0.45, label: 'normal', color: '#EEF2F6' },
+    { gte: 0.45, lt: 0.6, label: 'elevated', color: '#BAE6FD' },
+    { gte: 0.6, lt: 0.7, label: 'low', color: '#0284C7' },
+    { gte: 0.7, lt: 0.8, label: 'medium', color: '#D97706' },
+    { gte: 0.8, lt: 0.9, label: 'high', color: '#EA580C' },
+    { gte: 0.9, label: 'critical', color: '#DC2626' },
   ],
 }
 
@@ -41,7 +41,7 @@ function ScoreTimeline({ assets, history }) {
       const data = (history[a.id] ?? []).map((r) => {
         const score = anomalyScore(a, r).score
         const sev = severityFromScore(score)
-        if (sev) flagged.push({ value: [r.ts, score], asset: a.id, itemStyle: { color: SEVERITY[sev].color, shadowBlur: 8, shadowColor: SEVERITY[sev].color } })
+        if (sev) flagged.push({ value: [r.ts, score], asset: a.id, itemStyle: { color: SEVERITY[sev].color } })
         return [r.ts, score]
       })
       return {
@@ -57,10 +57,10 @@ function ScoreTimeline({ assets, history }) {
     series[0].markArea = {
       silent: true,
       data: [
-        [{ yAxis: 0.6, itemStyle: { color: 'rgba(56,189,248,0.04)' } }, { yAxis: 0.7 }],
-        [{ yAxis: 0.7, itemStyle: { color: 'rgba(245,158,11,0.05)' } }, { yAxis: 0.8 }],
-        [{ yAxis: 0.8, itemStyle: { color: 'rgba(249,115,22,0.07)' } }, { yAxis: 0.9 }],
-        [{ yAxis: 0.9, itemStyle: { color: 'rgba(239,68,68,0.09)' } }, { yAxis: 1 }],
+        [{ yAxis: 0.6, itemStyle: { color: 'rgba(2,132,199,0.04)' } }, { yAxis: 0.7 }],
+        [{ yAxis: 0.7, itemStyle: { color: 'rgba(217,119,6,0.05)' } }, { yAxis: 0.8 }],
+        [{ yAxis: 0.8, itemStyle: { color: 'rgba(234,88,12,0.07)' } }, { yAxis: 0.9 }],
+        [{ yAxis: 0.9, itemStyle: { color: 'rgba(220,38,38,0.09)' } }, { yAxis: 1 }],
       ],
     }
     return {
@@ -88,7 +88,7 @@ function Heatmap({ assets, history, onPick, api }) {
         xAxis: { type: 'category', data: labels, ...AXIS, axisLabel: { ...AXIS.axisLabel, interval: 2 } },
         yAxis: { type: 'category', data: api.assets, ...AXIS },
         visualMap: HEAT_SCALE,
-        series: [{ type: 'heatmap', data: api.cells, itemStyle: { borderColor: '#070B14', borderWidth: 2, borderRadius: 3 } }],
+        series: [{ type: 'heatmap', data: api.cells, itemStyle: { borderColor: '#fff', borderWidth: 2, borderRadius: 3 } }],
       }
     }
     const now = new Date()
@@ -111,7 +111,7 @@ function Heatmap({ assets, history, onPick, api }) {
       xAxis: { type: 'category', data: hours, ...AXIS, axisLabel: { ...AXIS.axisLabel, interval: 2 }, splitArea: { show: false } },
       yAxis: { type: 'category', data: assets.map((a) => a.id), ...AXIS },
       visualMap: HEAT_SCALE,
-      series: [{ type: 'heatmap', data, itemStyle: { borderColor: '#070B14', borderWidth: 2, borderRadius: 3 }, emphasis: { itemStyle: { borderColor: '#fff' } } }],
+      series: [{ type: 'heatmap', data, itemStyle: { borderColor: '#fff', borderWidth: 2, borderRadius: 3 }, emphasis: { itemStyle: { borderColor: '#0F172A' } } }],
     }
   }, [assets, history, api])
   const ids = api?.assets ?? assets.map((a) => a.id)
@@ -143,7 +143,7 @@ export default function AnomalyCenter() {
     <Stagger>
       <Item>
         <PageHeader title="Anomaly Center" subtitle="Anomaly score per asset (0 = normal, 1 = far outside normal). Flagged from 0.60: low 0.6, medium 0.7, high 0.8, critical 0.9 or any hard limit crossed.">
-          {simulatedOverlay && <span className="rounded bg-critical/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-[#FCA5A5]">+ simulated fault</span>}
+          {simulatedOverlay && <span className="rounded bg-critical/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-[#B91C1C]">+ simulated fault</span>}
           <SourceBadge source={source} />
         </PageHeader>
       </Item>
@@ -206,19 +206,19 @@ export default function AnomalyCenter() {
                 </thead>
                 <tbody>
                   {rows.map((a, i) => (
-                    <tr key={`${a.asset_id}-${a.type}-${a.detected_at ?? i}-${i}`} className="border-t border-white/[0.04] hover:bg-white/[0.02]">
-                      <td className="px-5 py-3"><button onClick={() => openAsset(a.asset_id)} className="font-mono text-xs text-cyan hover:underline">{a.asset_id}</button></td>
-                      <td className="px-3 py-3 text-slate-200">
+                    <tr key={`${a.asset_id}-${a.type}-${a.detected_at ?? i}-${i}`} className="border-t border-slate-200 hover:bg-slate-50">
+                      <td className="px-5 py-3"><button onClick={() => openAsset(a.asset_id)} className="font-mono text-xs text-blue-600 hover:underline">{a.asset_id}</button></td>
+                      <td className="px-3 py-3 text-slate-800">
                         {TYPE_LABEL[a.type] ?? a.type}
                         {a.source === 'stored' && <span className="ml-1.5 text-[10px] text-slate-500">history</span>}
                       </td>
                       <td className="px-3 py-3"><StatusBadge status={a.severity} /></td>
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2">
-                          <div className="h-1.5 w-20 overflow-hidden rounded-full bg-white/10">
+                          <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
                             <div className="h-full rounded-full" style={{ width: `${a.score * 100}%`, background: SEVERITY[a.severity]?.color }} />
                           </div>
-                          <span className="font-mono text-xs text-slate-300">{a.score.toFixed(2)}</span>
+                          <span className="font-mono text-xs text-slate-700">{a.score.toFixed(2)}</span>
                         </div>
                       </td>
                       <td className="max-w-[280px] truncate px-3 py-3 font-mono text-[11px] text-slate-500">

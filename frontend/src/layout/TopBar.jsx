@@ -23,7 +23,7 @@ function SourceIndicator() {
     label = USE_MOCKS ? 'Mock data' : online === false ? 'Simulator · backend offline' : 'Simulator'
   }
   return (
-    <span className="hidden items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs text-slate-300 sm:flex" title="Data source (change it in Demo Mode)">
+    <span className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700 sm:flex" title="Data source (change it in Demo Mode)">
       <StatusDot status={status} pulse={status === 'ok'} />
       {label}
     </span>
@@ -36,7 +36,7 @@ function Clock() {
     const id = setInterval(() => setNow(new Date()), 1000)
     return () => clearInterval(id)
   }, [])
-  return <span className="hidden font-mono text-xs text-slate-400 tabular md:inline">{now.toLocaleTimeString([], { hour12: false })}</span>
+  return <span className="hidden font-mono text-xs text-slate-600 tabular md:inline">{now.toLocaleTimeString([], { hour12: false })}</span>
 }
 
 export default function TopBar() {
@@ -51,30 +51,30 @@ export default function TopBar() {
   const [muted, setMutedState] = useState(isMuted)
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-white/[0.06] bg-[#070B14]/75 px-4 backdrop-blur-xl md:px-6">
-      <button className="text-slate-300 lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 md:px-6">
+      <button className="text-slate-700 lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
         <Menu size={20} />
       </button>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-display text-sm font-medium text-white">{page?.label ?? 'PetroSense AI'}</p>
+        <p className="truncate text-sm font-semibold text-slate-900">{page?.label ?? 'PetroSense AI'}</p>
         <p className="hidden truncate text-[11px] text-slate-500 sm:block">{page?.desc}</p>
       </div>
 
       <button
         onClick={() => setCommandOpen(true)}
-        className="hidden items-center gap-2 rounded-xl border border-white/15 bg-[#0F172A] px-3 py-2 text-xs text-slate-300 transition hover:border-cyan/50 hover:text-white md:flex"
+        className="hidden items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-600 hover:bg-slate-50 md:flex"
       >
         <Search size={14} /> Search or run a command
-        <kbd className="ml-4 rounded border border-white/10 px-1 font-mono text-[10px]">Ctrl K</kbd>
+        <kbd className="ml-4 rounded border border-slate-200 px-1 font-mono text-[10px]">Ctrl K</kbd>
       </button>
       <button onClick={() => setCommandOpen(true)} className="btn-icon md:hidden" aria-label="Commands">
         <Search size={17} />
       </button>
 
       {health != null && (
-        <span className="hidden items-center gap-1.5 text-xs text-slate-400 xl:flex">
+        <span className="hidden items-center gap-1.5 text-xs text-slate-600 xl:flex">
           Plant health
-          <span className="font-mono font-semibold" style={{ color: health >= 85 ? '#10B981' : health >= 65 ? '#F59E0B' : '#EF4444' }}>{health}</span>
+          <span className="font-mono font-semibold" style={{ color: health >= 85 ? '#059669' : health >= 65 ? '#D97706' : '#DC2626' }}>{health}</span>
         </span>
       )}
       <SourceIndicator />

@@ -27,10 +27,10 @@ function StreamChart({ asset, metric, history, windowSec }) {
     max += pad
     const areas = []
     if (t) {
-      areas.push([{ yAxis: t.warn, itemStyle: { color: 'rgba(245,158,11,0.08)' } }, { yAxis: t.crit }])
-      areas.push([{ yAxis: t.crit, itemStyle: { color: 'rgba(239,68,68,0.10)' } }, { yAxis: Math.max(max, t.crit * 1.2) }])
+      areas.push([{ yAxis: t.warn, itemStyle: { color: 'rgba(217,119,6,0.08)' } }, { yAxis: t.crit }])
+      areas.push([{ yAxis: t.crit, itemStyle: { color: 'rgba(220,38,38,0.10)' } }, { yAxis: Math.max(max, t.crit * 1.2) }])
       if (t.lowWarn != null) {
-        areas.push([{ yAxis: t.lowCrit, itemStyle: { color: 'rgba(245,158,11,0.08)' } }, { yAxis: t.lowWarn }])
+        areas.push([{ yAxis: t.lowCrit, itemStyle: { color: 'rgba(217,119,6,0.08)' } }, { yAxis: t.lowWarn }])
       }
     }
     return {
@@ -41,14 +41,14 @@ function StreamChart({ asset, metric, history, windowSec }) {
       series: [
         {
           type: 'line', name: METRICS[metric].label, data, showSymbol: false, smooth: 0.3,
-          lineStyle: { width: 2, color }, areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: `${color}55` }, { offset: 1, color: `${color}00` }] } },
+          lineStyle: { width: 2, color }, areaStyle: { color, opacity: 0.06 },
           markArea: { silent: true, data: areas },
           markLine: t ? {
             silent: true, symbol: 'none',
             data: [
-              { yAxis: t.base, lineStyle: { color: 'rgba(148,163,184,0.5)', type: 'dashed' }, label: { formatter: 'normal', color: '#64748B', fontSize: 10 } },
-              { yAxis: t.warn, lineStyle: { color: '#F59E0B', type: 'dotted' }, label: { formatter: 'warn', color: '#F59E0B', fontSize: 10 } },
-              { yAxis: t.crit, lineStyle: { color: '#EF4444', type: 'dotted' }, label: { formatter: 'critical', color: '#EF4444', fontSize: 10 } },
+              { yAxis: t.base, lineStyle: { color: '#94A3B8', type: 'dashed' }, label: { formatter: 'normal', color: '#64748B', fontSize: 10 } },
+              { yAxis: t.warn, lineStyle: { color: '#D97706', type: 'dotted' }, label: { formatter: 'warn', color: '#D97706', fontSize: 10 } },
+              { yAxis: t.crit, lineStyle: { color: '#DC2626', type: 'dotted' }, label: { formatter: 'critical', color: '#DC2626', fontSize: 10 } },
             ],
           } : undefined,
         },
@@ -67,26 +67,26 @@ function GaugeCard({ asset, metric, value }) {
     const k = (v) => (v - min) / (max - min)
     const stops = t
       ? [
-          ...(t.lowCrit != null ? [[k(t.lowCrit), '#EF4444'], [k(t.lowWarn), '#F59E0B']] : []),
-          [k(t.warn), '#10B981'], [k(t.crit), '#F59E0B'], [1, '#EF4444'],
+          ...(t.lowCrit != null ? [[k(t.lowCrit), '#DC2626'], [k(t.lowWarn), '#D97706']] : []),
+          [k(t.warn), '#059669'], [k(t.crit), '#D97706'], [1, '#DC2626'],
         ]
-      : [[1, '#22D3EE']]
+      : [[1, '#2563EB']]
     return {
       series: [{
         type: 'gauge', min: +min.toFixed(1), max: +max.toFixed(1), startAngle: 215, endAngle: -35, radius: '95%', center: ['50%', '58%'],
         axisLine: { lineStyle: { width: 10, color: stops } },
-        pointer: { width: 4, length: '60%', itemStyle: { color: '#E2E8F0' } },
-        axisTick: { show: false }, splitLine: { length: 8, lineStyle: { color: 'rgba(255,255,255,0.2)' } },
+        pointer: { width: 4, length: '60%', itemStyle: { color: '#1E293B' } },
+        axisTick: { show: false }, splitLine: { length: 8, lineStyle: { color: 'rgba(15,23,42,0.2)' } },
         axisLabel: { show: false },
-        anchor: { show: true, size: 8, itemStyle: { color: '#E2E8F0' } },
-        detail: { valueAnimation: true, offsetCenter: [0, '42%'], fontSize: 18, color: '#fff', fontFamily: 'JetBrains Mono Variable, monospace', formatter: (v) => fmtNum(v, METRICS[metric].digits) },
+        anchor: { show: true, size: 8, itemStyle: { color: '#1E293B' } },
+        detail: { offsetCenter: [0, '42%'], fontSize: 18, color: '#0F172A', formatter: (v) => fmtNum(v, METRICS[metric].digits) },
         data: [{ value: value == null ? 0 : +value.toFixed(METRICS[metric].digits) }],
       }],
     }
   }, [t, value, metric])
   return (
     <Card className="p-3">
-      <p className="flex items-center justify-between text-xs text-slate-400">
+      <p className="flex items-center justify-between text-xs text-slate-600">
         {METRICS[metric].label}
         <span className="text-[10px] text-slate-500">{METRICS[metric].unit}</span>
       </p>
@@ -140,7 +140,7 @@ export default function LiveSensors() {
             >
               <StatusDot status={level} size={6} />
               {METRICS[m].label}
-              <span className="font-mono text-slate-300">{fmtNum(reading?.[m], METRICS[m].digits)}</span>
+              <span className="font-mono text-slate-700">{fmtNum(reading?.[m], METRICS[m].digits)}</span>
             </button>
           )
         })}
@@ -181,12 +181,12 @@ export default function LiveSensors() {
             </thead>
             <tbody>
               {assets.map((a) => (
-                <tr key={a.id} onClick={() => update({ asset: a.id, metrics: '' })} className={`cursor-pointer border-t border-white/[0.04] hover:bg-white/[0.03] ${a.id === asset.id ? 'bg-cyan/5' : ''}`}>
-                  <td className="px-5 py-2"><span className="flex items-center gap-2"><StatusDot status={assetStatus(a, latest[a.id])} size={6} /><span className="font-mono text-xs text-cyan">{a.id}</span></span></td>
+                <tr key={a.id} onClick={() => update({ asset: a.id, metrics: '' })} className={`cursor-pointer border-t border-slate-200 hover:bg-slate-50 ${a.id === asset.id ? 'bg-cyan/5' : ''}`}>
+                  <td className="px-5 py-2"><span className="flex items-center gap-2"><StatusDot status={assetStatus(a, latest[a.id])} size={6} /><span className="font-mono text-xs text-blue-600">{a.id}</span></span></td>
                   {METRIC_KEYS.map((m) => {
                     const v = latest[a.id]?.[m]
                     const level = metricLevel(a, m, v)
-                    return <td key={m} className="px-3 py-2 text-right font-mono text-xs" style={{ color: level === 'ok' ? '#CBD5E1' : statusColor(level) }}>{fmtNum(v, METRICS[m].digits)}</td>
+                    return <td key={m} className="px-3 py-2 text-right font-mono text-xs" style={{ color: level === 'ok' ? '#334155' : statusColor(level) }}>{fmtNum(v, METRICS[m].digits)}</td>
                   })}
                 </tr>
               ))}

@@ -1,6 +1,6 @@
 # PetroSense AI – Frontend
 
-React 19 + Vite 8 + Tailwind v4. Dark "control room" UI for the PetroSense AI plan.
+React 19 + Vite 8 + Tailwind v4. A simple, flat light UI for the PetroSense AI plan (no 3D, no animation).
 
 ## Run
 
@@ -25,12 +25,12 @@ Copy `.env.example` to `.env.local` if you need to change anything:
 
 | Route | Page | What is on it |
 |---|---|---|
-| `/` | Landing / Login | Particles, glowing logo, typing tagline, "Enter Control Room" zoom, optional sign-in (`POST /api/auth/login`) |
+| `/` | Landing / Login | Welcome card with the main features, "Open dashboard", optional sign-in (`POST /api/auth/login`) |
 | `/command-center` | Command Center | Plant health ring, count-up KPI tiles, live alert feed, asset grid with pulsing status dots and sparklines |
-| `/twin` | 3D Digital Twin | react-three-fiber plant, status colours with emissive glow, critical assets pulse, OrbitControls, click → asset drawer, 2D SVG fallback |
+| `/twin` | Digital Twin | 2D SVG plant map, each asset in its live status colour, click → asset drawer |
 | `/sensors` | Live Sensors | 60 s / 5 min / 10 min streaming ECharts, warning/critical bands, gauges, asset + metric selector, all-assets table |
 | `/anomalies` | Anomaly Center | Score timeline, asset × hour heatmap, filterable table, "Explain with AI" |
-| `/pipeline` | Pipeline Flow | Animated pipes (particle speed = flow), blinking leak marker, pressure profile, inlet/outlet flow balance |
+| `/pipeline` | Pipeline Flow | Pipe diagram per segment with the leak position marked, pressure profile, inlet/outlet flow balance |
 | `/maintenance` | Predictive Maintenance | RUL countdown ring, failure-probability gauge, SHAP-style "Why?" bars, 7-day schedule |
 | `/energy` | Energy & Forecast | Forecast + confidence band + actuals, peak windows, waste cards, savings counter, top consumers |
 | `/analytics` | Analytics & Reports | 14-day trends, week-over-week compare, correlation heatmap, auto-insights, CSV / PDF export |
@@ -38,8 +38,8 @@ Copy `.env.example` to `.env.local` if you need to change anything:
 
 Everywhere: AI Copilot panel, **Demo Mode** panel (bottom left), **Ctrl+K** command menu,
 **TV / Wall mode** (top-bar TV icon: full screen, rotates pages every 20 s, Esc exits),
-critical-alert red glow + alarm sound on any page, skeletons, empty and error states, responsive layout.
-Every page is a lazy chunk; three.js and ECharts load only with the pages that use them.
+critical-alert popup + alarm sound on any page, skeletons, empty and error states, responsive layout.
+Every page is a lazy chunk; ECharts loads only with the pages that use it.
 
 ## Data sources
 
@@ -68,8 +68,11 @@ to `GEMINI_FALLBACK_MODELS` (default `gemini-2.5-flash-lite,gemini-2.5-flash`).
 
 ## Styling
 
-Design tokens and the component classes `btn` (`btn-primary`, `btn-secondary`, `btn-accent`,
-`btn-danger`, `btn-sm`, `btn-lg`), `btn-icon`, `field` and `chip` are in `src/index.css`.
+Light theme: white cards (`glass` utility) on a light grey page, one blue accent, status colours
+for normal / low / medium / high / critical. No gradients, glows, blur, 3D or animation
+(charts have ECharts animation turned off). Tokens and the component classes `btn`
+(`btn-primary`, `btn-secondary`, `btn-accent`, `btn-danger`, `btn-success`, `btn-sm`, `btn-lg`),
+`btn-icon`, `field` and `chip` are in `src/index.css`.
 If the UI ever shows plain unstyled text, restart `npm run dev` (a server started before
 `npm install` cannot load the stylesheet).
 
@@ -85,5 +88,5 @@ If the UI ever shows plain unstyled text, restart `npm run dev` (a server starte
 | Energy spike | M-401 | simulated in the browser | simulated |
 
 Faults simulated in the browser also raise alerts in the browser (marked `local`), so the
-detection → alert → critical glow → Copilot flow works for all six. "Reset all" clears them and
+detection → alert → critical popup → Copilot flow works for all six. "Reset all" clears them and
 calls `POST /api/demo/reset` for every asset in backend mode.

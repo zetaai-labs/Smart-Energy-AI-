@@ -1,4 +1,4 @@
-// Plant layout shared by the 3D twin and the 2D SVG fallback (x right, z down, metres-ish)
+// Plant layout for the 2D plant map (x right, z down, metres-ish)
 export const LAYOUT = {
   'P-101': { x: -7, z: -3, shape: 'pump' },
   'P-102': { x: -7, z: 0.5, shape: 'pump' },

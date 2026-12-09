@@ -1,84 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { motion } from 'motion/react'
-import { ArrowRight, LogIn } from 'lucide-react'
+import { Activity, ArrowRight, Bot, LogIn, Wrench } from 'lucide-react'
 import { toast } from 'sonner'
+import Logo from '../layout/Logo'
 import { API_URL } from '../lib/api'
 import { usingMocks } from '../lib/dataMode'
 
-const TAGLINE = 'AI that watches every pump, pipe and kilowatt, and tells you what to do next.'
-
-// Drifting particles joined by faint lines (canvas, ~70 points)
-function Particles() {
-  const ref = useRef(null)
-  useEffect(() => {
-    const canvas = ref.current
-    const ctx = canvas.getContext('2d')
-    let w
-    let h
-    let raf
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const pts = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), vx: (Math.random() - 0.5) * 0.0006, vy: (Math.random() - 0.5) * 0.0006, r: Math.random() * 1.6 + 0.4 }))
-    const resize = () => {
-      w = canvas.clientWidth
-      h = canvas.clientHeight
-      canvas.width = w * dpr
-      canvas.height = h * dpr
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    }
-    const draw = () => {
-      ctx.clearRect(0, 0, w, h)
-      for (const p of pts) {
-        p.x = (p.x + p.vx + 1) % 1
-        p.y = (p.y + p.vy + 1) % 1
-      }
-      for (let i = 0; i < pts.length; i++) {
-        const a = pts[i]
-        for (let j = i + 1; j < pts.length; j++) {
-          const b = pts[j]
-          const dx = (a.x - b.x) * w
-          const dy = (a.y - b.y) * h
-          const d = Math.hypot(dx, dy)
-          if (d < 120) {
-            ctx.strokeStyle = `rgba(34,211,238,${0.12 * (1 - d / 120)})`
-            ctx.beginPath()
-            ctx.moveTo(a.x * w, a.y * h)
-            ctx.lineTo(b.x * w, b.y * h)
-            ctx.stroke()
-          }
-        }
-        ctx.fillStyle = 'rgba(125,211,252,0.7)'
-        ctx.beginPath()
-        ctx.arc(a.x * w, a.y * h, a.r, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      raf = requestAnimationFrame(draw)
-    }
-    resize()
-    draw()
-    window.addEventListener('resize', resize)
-    return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('resize', resize)
-    }
-  }, [])
-  return <canvas ref={ref} className="absolute inset-0 h-full w-full" aria-hidden />
-}
-
-function Typing({ text }) {
-  const [n, setN] = useState(0)
-  useEffect(() => {
-    if (n >= text.length) return
-    const t = setTimeout(() => setN(n + 1), 28)
-    return () => clearTimeout(t)
-  }, [n, text])
-  return (
-    <span>
-      {text.slice(0, n)}
-      <span className="caret ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[3px] bg-cyan" />
-    </span>
-  )
-}
+const FEATURES = [
+  { icon: Activity, title: 'Live monitoring', text: 'Pumps, compressors and pipelines with anomaly detection.' },
+  { icon: Wrench, title: 'Predictive maintenance', text: 'Failure risk and remaining useful life per machine.' },
+  { icon: Bot, title: 'AI Copilot', text: 'Ask questions and get answers based on plant SOPs.' },
+]
 
 function LoginForm({ onDone }) {
   const [email, setEmail] = useState('demo@petrosense.ai')
@@ -112,18 +44,18 @@ function LoginForm({ onDone }) {
   }
 
   return (
-    <form onSubmit={submit} className="glass mt-6 w-full max-w-sm space-y-3 rounded-2xl p-5 text-left">
-      <label className="block text-xs text-slate-400">
+    <form onSubmit={submit} className="mt-6 space-y-3 border-t border-slate-200 pt-6 text-left">
+      <label className="block text-sm font-medium text-slate-700">
         Email
         <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required autoComplete="username"
           className="field mt-1 w-full py-2" />
       </label>
-      <label className="block text-xs text-slate-400">
+      <label className="block text-sm font-medium text-slate-700">
         Password
         <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required autoComplete="current-password"
           className="field mt-1 w-full py-2" />
       </label>
-      <button disabled={busy} className="btn btn-primary w-full py-2.5">
+      <button disabled={busy} className="btn btn-primary w-full">
         <LogIn size={15} /> {busy ? 'Signing in…' : 'Sign in'}
       </button>
     </form>
@@ -132,56 +64,46 @@ function LoginForm({ onDone }) {
 
 export default function Landing() {
   const navigate = useNavigate()
-  const [zooming, setZooming] = useState(false)
   const [showLogin, setShowLogin] = useState(false)
   const user = localStorage.getItem('petrosense_user')
-
-  const enter = () => {
-    setZooming(true)
-    setTimeout(() => navigate('/command-center'), 650)
-  }
+  const enter = () => navigate('/command-center')
 
   return (
-    <div className="app-bg relative flex min-h-screen items-center justify-center overflow-hidden px-6">
-      <Particles />
-      <motion.div
-        animate={zooming ? { scale: 2.4, opacity: 0, filter: 'blur(6px)' } : { scale: 1, opacity: 1 }}
-        transition={{ duration: 0.65, ease: [0.4, 0, 0.2, 1] }}
-        className="relative z-10 flex flex-col items-center text-center"
-      >
-        <motion.h1
-          initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.4 }}
-          className="font-display text-5xl font-bold tracking-tight text-white md:text-7xl"
-        >
-          Petro<span className="bg-gradient-to-r from-cyan to-blue bg-clip-text text-transparent">Sense</span> AI
-        </motion.h1>
-        <p className="mt-4 min-h-[3.5rem] max-w-xl text-base text-slate-300 md:text-lg">
-          <Typing text={TAGLINE} />
-        </p>
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <button
-            onClick={enter}
-            className="btn btn-primary btn-lg group"
-          >
-            Enter Control Room <ArrowRight size={18} className="transition group-hover:translate-x-1" />
+    <div className="app-bg flex min-h-screen items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="flex items-center gap-3">
+          <Logo size={36} />
+          <div>
+            <h1 className="text-xl font-semibold text-slate-900">PetroSense AI</h1>
+            <p className="text-sm text-slate-500">Smart energy and asset monitoring</p>
+          </div>
+        </div>
+
+        <ul className="mt-6 space-y-3">
+          {FEATURES.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="flex gap-3">
+              <Icon size={18} className="mt-0.5 shrink-0 text-blue-600" />
+              <div>
+                <p className="text-sm font-medium text-slate-900">{title}</p>
+                <p className="text-sm text-slate-500">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-6 flex gap-2">
+          <button onClick={enter} className="btn btn-primary flex-1">
+            Open dashboard <ArrowRight size={16} />
           </button>
           {!user && (
-            <button onClick={() => setShowLogin((v) => !v)} className="btn btn-secondary btn-lg">
+            <button onClick={() => setShowLogin((v) => !v)} className="btn btn-secondary">
               Sign in
             </button>
           )}
-        </motion.div>
+        </div>
         {user && <p className="mt-3 text-xs text-slate-500">Signed in as {user}</p>}
         {showLogin && <LoginForm onDone={enter} />}
-        <div className="mt-12 grid grid-cols-3 gap-6 text-center text-xs text-slate-500 md:gap-12">
-          {[['8', 'assets live'], ['< 3 s', 'fault to alert'], ['24/7', 'AI watch']].map(([v, l]) => (
-            <div key={l}>
-              <p className="font-mono text-xl text-slate-200">{v}</p>
-              <p>{l}</p>
-            </div>
-          ))}
-        </div>
-      </motion.div>
+      </div>
     </div>
   )
 }

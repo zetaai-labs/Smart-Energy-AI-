@@ -1,18 +1,18 @@
-// Shared ECharts styling for the dark glass theme.
+// Shared ECharts styling for the light theme.
 export const AXIS = {
-  axisLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } },
+  axisLine: { lineStyle: { color: '#CBD5E1' } },
   axisTick: { show: false },
-  axisLabel: { color: '#64748B', fontSize: 11, fontFamily: 'JetBrains Mono Variable, monospace' },
-  splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } },
+  axisLabel: { color: '#64748B', fontSize: 11 },
+  splitLine: { lineStyle: { color: '#EEF2F6' } },
 }
 
 export const TOOLTIP = {
   trigger: 'axis',
-  backgroundColor: 'rgba(10,16,30,0.95)',
-  borderColor: 'rgba(255,255,255,0.1)',
-  textStyle: { color: '#E2E8F0', fontSize: 12 },
-  axisPointer: { lineStyle: { color: 'rgba(34,211,238,0.4)' } },
+  backgroundColor: '#FFFFFF',
+  borderColor: '#E2E8F0',
+  textStyle: { color: '#0F172A', fontSize: 12 },
+  axisPointer: { lineStyle: { color: '#94A3B8' } },
 }
 
 export const GRID = { left: 48, right: 16, top: 24, bottom: 28, containLabel: false }
-export const LEGEND = { textStyle: { color: '#94A3B8', fontSize: 11 }, icon: 'roundRect', itemWidth: 10, itemHeight: 4 }
+export const LEGEND = { textStyle: { color: '#475569', fontSize: 11 }, icon: 'roundRect', itemWidth: 10, itemHeight: 4 }

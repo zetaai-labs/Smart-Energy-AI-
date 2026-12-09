@@ -1,29 +1,23 @@
 import { statusColor } from '../../lib/severity'
 import { LAYOUT, LINKS } from './layout'
 
-// 2D SVG plant map: fallback when WebGL is missing, or by choice
+// 2D SVG plant map: each asset is drawn in its live status colour; click for details
 export default function Twin2D({ assets, statuses, onSelect }) {
   const sx = (x) => (x + 9) * 44
   const sz = (z) => (z + 6) * 40
   return (
     <svg viewBox="0 0 900 470" className="h-full w-full">
-      <defs>
-        <pattern id="grid2d" width="22" height="22" patternUnits="userSpaceOnUse">
-          <path d="M22 0H0V22" fill="none" stroke="rgba(255,255,255,0.04)" />
-        </pattern>
-      </defs>
-      <rect width="900" height="470" fill="url(#grid2d)" />
       {LINKS.map(([a, b]) => {
         const p = LAYOUT[a]
         const q = LAYOUT[b]
-        return <line key={a + b} x1={sx(p.x2 ?? p.x)} y1={sz(p.z)} x2={sx(q.x)} y2={sz(q.z)} stroke="#334155" strokeWidth="3" strokeDasharray="6 5" />
+        return <line key={a + b} x1={sx(p.x2 ?? p.x)} y1={sz(p.z)} x2={sx(q.x)} y2={sz(q.z)} stroke="#CBD5E1" strokeWidth="3" />
       })}
       {assets.map((a) => {
         const p = LAYOUT[a.id]
         if (!p) return null
         const c = statusColor(statuses[a.id])
         const crit = statuses[a.id] === 'critical'
-        const common = { fill: `${c}22`, stroke: c, strokeWidth: 2, style: { filter: `drop-shadow(0 0 ${crit ? 10 : 5}px ${c})` } }
+        const common = { fill: `${c}1A`, stroke: c, strokeWidth: crit ? 3 : 2 }
         return (
           <g key={a.id} onClick={() => onSelect(a.id)} className="cursor-pointer" role="button" aria-label={a.name}>
             {p.shape === 'pipeline' ? (
@@ -33,10 +27,7 @@ export default function Twin2D({ assets, statuses, onSelect }) {
             ) : (
               <rect x={sx(p.x) - 40} y={sz(p.z) - 26} width="80" height="52" rx="10" {...common} />
             )}
-            {crit && (
-              <circle cx={p.shape === 'pipeline' ? (sx(p.x) + sx(p.x2)) / 2 : sx(p.x)} cy={sz(p.z)} r="34" fill="none" stroke={c} strokeWidth="2" className="blink" />
-            )}
-            <text x={p.shape === 'pipeline' ? (sx(p.x) + sx(p.x2)) / 2 : sx(p.x)} y={sz(p.z) + (p.shape === 'pipeline' ? 30 : 44)} textAnchor="middle" fill="#E2E8F0" fontSize="13" fontFamily="JetBrains Mono Variable, monospace">
+            <text x={p.shape === 'pipeline' ? (sx(p.x) + sx(p.x2)) / 2 : sx(p.x)} y={sz(p.z) + (p.shape === 'pipeline' ? 30 : 44)} textAnchor="middle" fill="#1E293B" fontSize="13" fontWeight="500">
               {a.id}
             </text>
           </g>

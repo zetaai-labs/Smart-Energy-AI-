@@ -33,9 +33,9 @@ function RulRing({ p }) {
     <Ring value={Math.min(p.rul_hours, MAX_RUL)} max={MAX_RUL} size={200} stroke={14} color={color}>
       <span className="text-[10px] uppercase tracking-[0.2em] text-slate-500">remaining life</span>
       {p.rul_capped ? (
-        <span className="font-mono text-3xl font-semibold text-white">30 d+</span>
+        <span className="font-mono text-3xl font-semibold text-slate-900">30 d+</span>
       ) : (
-        <span className="font-mono text-2xl font-semibold tabular text-white">
+        <span className="font-mono text-2xl font-semibold tabular text-slate-900">
           {String(h).padStart(2, '0')}:{String(m).padStart(2, '0')}:{String(s).padStart(2, '0')}
         </span>
       )}
@@ -48,13 +48,13 @@ function FailureGauge({ prob }) {
   const option = useMemo(() => ({
     series: [{
       type: 'gauge', min: 0, max: 100, startAngle: 200, endAngle: -20, radius: '100%', center: ['50%', '62%'],
-      axisLine: { lineStyle: { width: 14, color: [[0.25, '#10B981'], [0.5, '#F59E0B'], [0.75, '#F97316'], [1, '#EF4444']] } },
+      axisLine: { lineStyle: { width: 14, color: [[0.25, '#059669'], [0.5, '#D97706'], [0.75, '#EA580C'], [1, '#DC2626']] } },
       progress: { show: false },
-      pointer: { width: 5, length: '58%', itemStyle: { color: '#E2E8F0' } },
-      anchor: { show: true, size: 10, itemStyle: { color: '#E2E8F0' } },
+      pointer: { width: 5, length: '58%', itemStyle: { color: '#1E293B' } },
+      anchor: { show: true, size: 10, itemStyle: { color: '#1E293B' } },
       axisTick: { show: false }, splitLine: { show: false },
       axisLabel: { color: '#64748B', fontSize: 10, distance: -36, formatter: (v) => (v % 25 === 0 ? `${v}` : '') },
-      detail: { offsetCenter: [0, '30%'], fontSize: 26, color: '#fff', fontFamily: 'JetBrains Mono Variable, monospace', formatter: '{value}%' },
+      detail: { offsetCenter: [0, '30%'], fontSize: 26, color: '#0F172A', formatter: '{value}%' },
       title: { offsetCenter: [0, '55%'], color: '#64748B', fontSize: 11 },
       data: [{ value: Math.round(prob * 100), name: 'failure risk · next 24 h' }],
     }],
@@ -70,19 +70,19 @@ function WhyBars({ reasons }) {
       {reasons.map((r) => (
         <div key={r.feature ?? r.text}>
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-300">{METRICS[r.feature]?.label ?? (r.feature ? r.feature.replaceAll('_', ' ') : 'Overall')}</span>
-            <span className="font-mono" style={{ color: r.impact > 0 ? '#F87171' : '#34D399' }}>{r.impact > 0 ? '+' : ''}{r.impact.toFixed(3)}</span>
+            <span className="text-slate-700">{METRICS[r.feature]?.label ?? (r.feature ? r.feature.replaceAll('_', ' ') : 'Overall')}</span>
+            <span className="font-mono" style={{ color: r.impact > 0 ? '#DC2626' : '#059669' }}>{r.impact > 0 ? '+' : ''}{r.impact.toFixed(3)}</span>
           </div>
-          <div className="relative mt-1 h-2 rounded-full bg-white/5">
+          <div className="relative mt-1 h-2 rounded-full bg-slate-100">
             <div
-              className="absolute top-0 h-2 rounded-full transition-all duration-500"
+              className="absolute top-0 h-2 rounded-full"
               style={{
                 width: `${(Math.abs(r.impact) / max) * 50}%`,
                 left: r.impact >= 0 ? '50%' : `${50 - (Math.abs(r.impact) / max) * 50}%`,
-                background: r.impact >= 0 ? 'linear-gradient(90deg,#F97316,#EF4444)' : 'linear-gradient(90deg,#10B981,#34D399)',
+                background: r.impact >= 0 ? '#DC2626' : '#059669',
               }}
             />
-            <div className="absolute left-1/2 top-[-2px] h-3 w-px bg-white/30" />
+            <div className="absolute left-1/2 top-[-2px] h-3 w-px bg-slate-400" />
           </div>
           {r.text && <p className="mt-0.5 text-[11px] text-slate-500">{r.text}</p>}
         </div>
@@ -115,11 +115,11 @@ function Schedule({ predictions, onPick }) {
             const color = r ? '#64748B' : statusColor(p.risk)
             return (
               <button key={p.asset_id} onClick={() => onPick(p.asset_id)} className="flex w-full items-center text-left">
-                <span className="w-24 shrink-0 font-mono text-xs text-slate-400">{p.asset_id}</span>
-                <div className="relative h-7 flex-1 rounded-md bg-white/[0.03]">
-                  {days.slice(1, 7).map((_, i) => <span key={i} className="absolute top-0 h-full w-px bg-white/[0.05]" style={{ left: `${((i + 1) / 7) * 100}%` }} />)}
+                <span className="w-24 shrink-0 font-mono text-xs text-slate-600">{p.asset_id}</span>
+                <div className="relative h-7 flex-1 rounded-md bg-slate-50">
+                  {days.slice(1, 7).map((_, i) => <span key={i} className="absolute top-0 h-full w-px bg-slate-200" style={{ left: `${((i + 1) / 7) * 100}%` }} />)}
                   <div
-                    className="absolute top-1 flex h-5 items-center overflow-hidden whitespace-nowrap rounded px-2 text-[10px] font-medium text-white"
+                    className="absolute top-1 flex h-5 items-center overflow-hidden whitespace-nowrap rounded px-2 text-[10px] font-medium text-slate-900"
                     style={{ left: pct(start), width: `max(calc(${pct(end)} - ${pct(start)}), 96px)`, background: `${color}40`, border: `1px solid ${color}` }}
                   >
                     {r ? 'Routine check' : p.recommendation.priority}
@@ -139,15 +139,15 @@ function MachineCard({ p, name, active, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`glass flex items-center gap-3 rounded-2xl p-3 text-left transition hover:bg-white/[0.07] ${active ? 'ring-1 ring-cyan/60' : ''}`}
-      style={p.risk === 'critical' || p.risk === 'high' ? { boxShadow: `0 0 0 1px ${color}66, 0 0 22px ${color}33` } : undefined}
+      className={`glass flex items-center gap-3 rounded-xl p-3 text-left  hover:bg-slate-100 ${active ? 'ring-1 ring-blue-400' : ''}`}
+      style={p.risk === 'critical' || p.risk === 'high' ? { borderColor: color } : undefined}
     >
       <Ring value={Math.min(p.rul_hours, MAX_RUL)} max={MAX_RUL} size={64} stroke={6} color={color}>
-        <span className="font-mono text-[11px] text-white">{p.rul_capped ? '30d+' : fmtHours(p.rul_hours)}</span>
+        <span className="font-mono text-[11px] text-slate-900">{p.rul_capped ? '30d+' : fmtHours(p.rul_hours)}</span>
       </Ring>
       <div className="min-w-0">
-        <p className="font-mono text-xs text-cyan">{p.asset_id}</p>
-        <p className="truncate text-xs text-slate-400">{name}</p>
+        <p className="font-mono text-xs text-blue-600">{p.asset_id}</p>
+        <p className="truncate text-xs text-slate-600">{name}</p>
         <p className="mt-0.5 font-mono text-lg font-semibold" style={{ color }}>{Math.round(p.failure_prob * 100)}%</p>
         <p className="text-[10px] uppercase tracking-wider text-slate-500">{p.risk} risk · 24 h</p>
       </div>
@@ -174,7 +174,7 @@ export default function Maintenance() {
     <Stagger>
       <Item>
         <PageHeader title="Predictive Maintenance" subtitle="Failure risk in the next 24 h, remaining useful life (RUL), and why the model thinks so.">
-          {simulatedOverlay && <span className="rounded bg-critical/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-[#FCA5A5]">+ simulated fault</span>}
+          {simulatedOverlay && <span className="rounded bg-critical/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-[#B91C1C]">+ simulated fault</span>}
           {data.model_version && source === 'api' && <span className="text-[11px] text-slate-500">model {data.model_version}</span>}
           <SourceBadge source={source} />
         </PageHeader>
@@ -189,18 +189,18 @@ export default function Maintenance() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Item>
           <Card className="flex h-full flex-col items-center justify-center gap-3 p-5">
-            <p className="self-start text-sm font-semibold text-white">{asset?.name ?? p.asset_id}</p>
+            <p className="self-start text-sm font-semibold text-slate-900">{asset?.name ?? p.asset_id}</p>
             <RulRing key={p.asset_id} p={p} />
             <StatusBadge status={p.risk === 'low' ? 'ok' : p.risk} label={`${p.risk[0].toUpperCase()}${p.risk.slice(1)} risk`} />
           </Card>
         </Item>
         <Item>
           <Card className="h-full p-4">
-            <p className="text-sm font-semibold text-white">Failure probability</p>
+            <p className="text-sm font-semibold text-slate-900">Failure probability</p>
             <FailureGauge prob={p.failure_prob} />
-            <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
               <p className="text-[11px] uppercase tracking-wider text-slate-500">Recommendation · {p.recommendation?.priority}</p>
-              <p className="mt-1 text-sm text-slate-100">{p.recommendation?.action}</p>
+              <p className="mt-1 text-sm text-slate-900">{p.recommendation?.action}</p>
               {p.recommendation?.sop && <p className="mt-1 text-[11px] text-slate-500">Procedure: {p.recommendation.sop}</p>}
             </div>
           </Card>

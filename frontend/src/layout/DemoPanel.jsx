@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
 import { Droplets, Flame, FlaskConical, Gauge, Lock, RotateCcw, Waves, X, Zap } from 'lucide-react'
 import { injectFault, resetDemo } from '../data/demo'
 import { FAULTS } from '../data/simulator'
@@ -20,13 +19,13 @@ function FaultRow({ type }) {
   const choices = type === 'leak' || type === 'blockage' ? assets.filter((a) => a.asset_type === 'pipeline') : assets
 
   return (
-    <div className={`rounded-xl border p-3 transition ${activeOn ? 'border-critical/50 bg-critical/10' : 'border-white/[0.08] bg-white/[0.03]'}`}>
+    <div className={`rounded-xl border p-3  ${activeOn ? 'border-critical/50 bg-critical/10' : 'border-slate-200 bg-slate-50'}`}>
       <div className="flex items-center gap-3">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5">
-          <Icon size={16} className={activeOn ? 'text-[#FCA5A5]' : 'text-cyan'} />
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50">
+          <Icon size={16} className={activeOn ? 'text-[#B91C1C]' : 'text-blue-600'} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-white">{fault.label}</p>
+          <p className="text-sm font-medium text-slate-900">{fault.label}</p>
           <p className="truncate text-[11px] text-slate-500">{fault.hint}</p>
         </div>
         <select
@@ -49,7 +48,7 @@ function FaultRow({ type }) {
           {busy ? '…' : 'Inject'}
         </button>
       </div>
-      {activeOn && <p className="mt-2 font-mono text-[11px] text-[#FCA5A5]">Running on {activeOn}</p>}
+      {activeOn && <p className="mt-2 font-mono text-[11px] text-[#B91C1C]">Running on {activeOn}</p>}
     </div>
   )
 }
@@ -67,34 +66,27 @@ export default function DemoPanel() {
     <>
       <button
         onClick={() => setOpen(!open)}
-        className="btn btn-danger btn-lg fixed bottom-6 left-6 z-40 px-5 py-3 text-sm lg:left-[17.5rem]"
+        className="btn btn-secondary fixed bottom-6 left-6 z-40 shadow-sm lg:left-[17.5rem]"
       >
         <FlaskConical size={16} />
         Demo Mode
-        {faultCount > 0 && <span className="ml-1 rounded-full bg-white/25 px-1.5 font-mono text-[11px]">{faultCount}</span>}
+        {faultCount > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 text-[11px] text-white">{faultCount}</span>}
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: 16, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.98 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="fixed bottom-24 left-4 z-50 w-[min(94vw,420px)] rounded-2xl border border-white/10 bg-[#0B1120]/95 p-4 shadow-2xl backdrop-blur-xl lg:left-[17.5rem]"
-          >
+      {open && (
+          <div className="fixed bottom-20 left-4 z-50 w-[min(94vw,420px)] rounded-xl border border-slate-200 bg-white p-4 shadow-lg lg:left-[17.5rem]">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="font-display text-base font-semibold text-white">Demo Mode</h2>
+                <h2 className="text-base font-semibold text-slate-900">Demo Mode</h2>
                 <p className="text-[11px] text-slate-500">Inject a fault and watch detection, alerts and the Copilot react.</p>
               </div>
-              <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-white" aria-label="Close demo panel">
+              <button onClick={() => setOpen(false)} className="text-slate-600 hover:text-slate-900" aria-label="Close demo panel">
                 <X size={18} />
               </button>
             </div>
 
             {!USE_MOCKS && (
               <div className="mt-3 flex items-center justify-between gap-2">
-                <span className="text-xs text-slate-400">Data source</span>
+                <span className="text-xs text-slate-600">Data source</span>
                 <Segmented
                   value={preference}
                   onChange={setPreference}
@@ -109,13 +101,12 @@ export default function DemoPanel() {
             </div>
             <button
               onClick={resetDemo}
-              className="btn btn-secondary mt-3 w-full py-2.5"
+              className="btn btn-secondary mt-3 w-full"
             >
               <RotateCcw size={14} /> Reset all to normal
             </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+      )}
     </>
   )
 }

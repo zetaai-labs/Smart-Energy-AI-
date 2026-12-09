@@ -36,7 +36,7 @@ export default function EChart({ option, height = 260, className = '', onClick, 
   }, [])
 
   useEffect(() => {
-    chart.current?.setOption({ backgroundColor: 'transparent', animationDuration: 400, ...option }, { notMerge, lazyUpdate: true })
+    chart.current?.setOption({ backgroundColor: 'transparent', animation: false, ...option }, { notMerge, lazyUpdate: true })
   }, [option, notMerge])
 
   return <div ref={ref} className={className} style={{ height, width: '100%' }} />

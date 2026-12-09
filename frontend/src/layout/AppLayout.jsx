@@ -1,6 +1,5 @@
 import { Suspense } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
-import { AnimatePresence, motion } from 'motion/react'
+import { Outlet } from 'react-router-dom'
 import { Skeleton } from '../components/ui'
 import CopilotPanel from '../features/copilot/CopilotPanel'
 import { useUi } from '../store/live'
@@ -27,27 +26,16 @@ export function PageSkeleton() {
 
 export default function AppLayout() {
   const tv = useUi((s) => s.tvMode)
-  const { pathname } = useLocation()
   return (
-    <div className="app-bg min-h-screen text-slate-200">
+    <div className="app-bg min-h-screen text-slate-800">
       {!tv && <Sidebar />}
       <div className={tv ? '' : 'lg:pl-64'}>
         {!tv && <TopBar />}
         {!tv && <StaleBanner />}
         <main className={`mx-auto px-4 pt-6 pb-28 md:px-6 ${tv ? 'max-w-[1800px] text-[1.05rem]' : 'max-w-[1500px]'}`}>
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={pathname}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25, ease: 'easeOut' }}
-            >
-              <Suspense fallback={<PageSkeleton />}>
-                <Outlet />
-              </Suspense>
-            </motion.div>
-          </AnimatePresence>
+          <Suspense fallback={<PageSkeleton />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
       <AlertWatcher />

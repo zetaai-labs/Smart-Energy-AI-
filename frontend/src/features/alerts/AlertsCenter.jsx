@@ -17,12 +17,12 @@ const STATUS_TABS = [
 
 function StatusBadge({ status }) {
   const styles = {
-    open: 'bg-[#EF4444]/15 text-[#FCA5A5]',
-    ack: 'bg-[#F59E0B]/15 text-[#FCD34D]',
-    resolved: 'bg-[#10B981]/15 text-[#6EE7B7]',
+    open: 'bg-[#DC2626]/15 text-[#B91C1C]',
+    ack: 'bg-[#D97706]/15 text-[#B45309]',
+    resolved: 'bg-[#059669]/15 text-[#047857]',
   }
   return (
-    <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${styles[status] ?? 'bg-white/10 text-slate-300'}`}>
+    <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${styles[status] ?? 'bg-slate-100 text-slate-700'}`}>
       {status === 'ack' ? 'Acknowledged' : status[0].toUpperCase() + status.slice(1)}
     </span>
   )
@@ -33,14 +33,13 @@ function SummaryTile({ sevKey, count, active, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`rounded-2xl border bg-white/[0.04] p-4 text-left backdrop-blur-xl transition hover:bg-white/[0.07] ${active ? 'border-white/30' : 'border-white/[0.08]'}`}
-      style={count > 0 && sevKey === 'critical' ? { boxShadow: `0 0 24px ${sev.color}40` } : undefined}
+      className={`rounded-xl border bg-white p-4 text-left hover:bg-slate-50 ${active ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200'}`}
     >
-      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-slate-400">
+      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-slate-600">
         <span className="h-2 w-2 rounded-full" style={{ background: sev.color }} />
         {sev.label}
       </div>
-      <div className="mt-2 font-mono text-3xl font-semibold" style={{ color: count > 0 ? sev.color : '#64748B' }}>
+      <div className="mt-2 text-3xl font-semibold tabular" style={{ color: count > 0 ? sev.color : '#64748B' }}>
         {count}
       </div>
       <div className="text-[11px] text-slate-500">active</div>
@@ -52,7 +51,7 @@ function SkeletonRows() {
   return (
     <div className="space-y-3">
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="h-20 animate-pulse rounded-xl bg-white/[0.04]" />
+        <div key={i} className="h-20 rounded-xl bg-slate-100" />
       ))}
     </div>
   )
@@ -114,8 +113,8 @@ export default function AlertsCenter() {
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-white">Alerts Center</h1>
-          <p className="mt-1 text-sm text-slate-400">Live alerts from the anomaly, pipeline and maintenance engines. Updates every 3 seconds.</p>
+          <h1 className="text-2xl font-semibold text-slate-900">Alerts Center</h1>
+          <p className="mt-1 text-sm text-slate-600">Live alerts from the anomaly, pipeline and maintenance engines. Updates every 3 seconds.</p>
         </div>
         <button
           onClick={() => {
@@ -125,7 +124,7 @@ export default function AlertsCenter() {
           className="btn btn-secondary"
           title="Alarm sound for new critical alerts"
         >
-          {muted ? '🔇 Sound off' : '🔊 Sound on'}
+          {muted ? 'Sound off' : 'Sound on'}
         </button>
       </div>
 
@@ -141,13 +140,13 @@ export default function AlertsCenter() {
         ))}
       </div>
 
-      <div className="glass mt-6 flex flex-wrap items-center gap-3 rounded-2xl p-3">
-        <div className="flex rounded-xl border border-white/10 bg-[#0F172A] p-1">
+      <div className="glass mt-6 flex flex-wrap items-center gap-3 rounded-xl p-3">
+        <div className="flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
           {STATUS_TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setStatusTab(t.id)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${statusTab === t.id ? 'bg-gradient-to-r from-cyan to-blue text-[#04121c] shadow-[0_4px_14px_-4px_rgba(34,211,238,0.6)]' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium ${statusTab === t.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
             >
               {t.label}
             </button>
@@ -161,7 +160,7 @@ export default function AlertsCenter() {
                 key={key}
                 onClick={() => toggleSeverity(key)}
                 className="chip"
-                style={on ? { borderColor: sev.color, color: '#fff', background: `${sev.color}33`, boxShadow: `0 0 14px -4px ${sev.color}` } : undefined}
+                style={on ? { borderColor: sev.color, color: sev.color, background: `${sev.color}14` } : undefined}
               >
                 {sev.label}
               </button>
@@ -189,17 +188,17 @@ export default function AlertsCenter() {
 
       <div className="mt-6">
         {error && (
-          <div className="mb-4 rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 p-3 text-sm text-[#FCA5A5]">
+          <div className="mb-4 rounded-xl border border-[#DC2626]/30 bg-[#DC2626]/10 p-3 text-sm text-[#B91C1C]">
             Can't reach the backend ({error}). Retrying every 3 s…
           </div>
         )}
         {loading ? (
           <SkeletonRows />
         ) : filtered.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/10 py-16 text-center">
+          <div className="rounded-xl border border-dashed border-slate-200 py-16 text-center">
             <p className="text-3xl">✓</p>
-            <p className="mt-2 font-medium text-white">No alerts here</p>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-2 font-medium text-slate-900">No alerts here</p>
+            <p className="mt-1 text-sm text-slate-600">
               {alerts.length ? 'Nothing matches these filters.' : 'The plant is running normally.'}
             </p>
           </div>
@@ -208,37 +207,37 @@ export default function AlertsCenter() {
             {groups.map((group) => (
               <section key={group.label}>
                 <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">{group.label}</h2>
-                <ol className="relative space-y-3 border-l border-white/10 pl-6">
+                <ol className="relative space-y-3 border-l border-slate-200 pl-6">
                   {group.items.map((a) => {
                     const sev = severityOf(a.severity)
                     return (
                       <li key={a.id} className="relative">
                         <span
-                          className={`absolute -left-[31px] top-5 h-3 w-3 rounded-full ring-4 ring-[#070B14] ${a.status === 'open' && a.severity === 'critical' ? 'animate-pulse' : ''}`}
-                          style={{ background: a.status === 'resolved' ? '#475569' : sev.color }}
+                          className="absolute -left-[31px] top-5 h-3 w-3 rounded-full ring-4 ring-[#F4F6F9]"
+                          style={{ background: a.status === 'resolved' ? '#94A3B8' : sev.color }}
                         />
                         <div
                           role="button"
                           tabIndex={0}
                           onClick={() => setSelectedId(a.id)}
                           onKeyDown={(e) => e.key === 'Enter' && setSelectedId(a.id)}
-                          className={`group flex cursor-pointer flex-wrap items-start gap-4 rounded-xl border bg-white/[0.04] p-4 backdrop-blur-xl transition hover:bg-white/[0.07] ${selectedId === a.id ? 'border-[#22D3EE]/50' : 'border-white/[0.08]'} ${a.status === 'resolved' ? 'opacity-60' : ''}`}
-                          style={{ boxShadow: `inset 3px 0 0 ${sev.color}` }}
+                          className={`group flex cursor-pointer flex-wrap items-start gap-4 rounded-xl border border-l-4 bg-white p-4 hover:bg-slate-50 ${selectedId === a.id ? 'border-blue-400' : 'border-slate-200'} ${a.status === 'resolved' ? 'opacity-60' : ''}`}
+                          style={{ borderLeftColor: sev.color }}
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2 text-xs">
                               <span className="font-semibold uppercase" style={{ color: sev.color }}>
                                 {sev.label}
                               </span>
-                              <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-slate-200">{a.asset_id}</span>
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800">{a.asset_id}</span>
                               <StatusBadge status={a.status} />
                               {a.email_sent && <span className="text-slate-500">✉ emailed</span>}
                             </div>
-                            <p className="mt-1.5 font-medium text-white">{a.title}</p>
-                            <p className="mt-0.5 line-clamp-2 text-sm text-slate-400">{a.message}</p>
+                            <p className="mt-1.5 font-medium text-slate-900">{a.title}</p>
+                            <p className="mt-0.5 line-clamp-2 text-sm text-slate-600">{a.message}</p>
                           </div>
                           <div className="flex flex-col items-end gap-2 text-right">
-                            <span className="font-mono text-xs text-slate-400" title={clock(a.created_at)}>
+                            <span className="font-mono text-xs text-slate-600" title={clock(a.created_at)}>
                               {timeAgo(a.created_at)}
                             </span>
                             {a.status === 'open' && (
@@ -247,7 +246,7 @@ export default function AlertsCenter() {
                                   e.stopPropagation()
                                   acknowledge(a.id)
                                 }}
-                                className="rounded-md bg-white/10 px-2.5 py-1 text-xs text-white hover:bg-white/20"
+                                className="rounded-md bg-slate-100 px-2.5 py-1 text-xs text-slate-900 hover:bg-slate-200"
                               >
                                 Acknowledge
                               </button>

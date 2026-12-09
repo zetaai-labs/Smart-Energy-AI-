@@ -14,14 +14,14 @@ import { useLive, useUi } from '../store/live'
 const KEY_METRIC = { pump: 'vibration', compressor: 'power_kw', heat_exchanger: 'temperature', motor: 'power_kw', pipeline: 'flow_rate' }
 const EMPTY = []
 
-function KpiTile({ icon: Icon, label, value, digits = 0, unit, prefix, trend, color = '#22D3EE', spark }) {
+function KpiTile({ icon: Icon, label, value, digits = 0, unit, prefix, trend, color = '#2563EB', spark }) {
   return (
     <Card className="relative overflow-hidden p-4">
-      <div className="flex items-center gap-2 text-xs text-slate-400">
+      <div className="flex items-center gap-2 text-xs text-slate-600">
         <Icon size={14} style={{ color }} />
         {label}
       </div>
-      <p className="mt-2 font-mono text-2xl font-semibold text-white md:text-3xl">
+      <p className="mt-2 font-mono text-2xl font-semibold text-slate-900 md:text-3xl">
         {prefix}
         <CountUp value={value} digits={digits} />
         {unit && <span className="ml-1 text-sm font-normal text-slate-500">{unit}</span>}
@@ -43,22 +43,22 @@ function AssetCard({ asset }) {
   return (
     <button
       onClick={() => openAsset(asset.id)}
-      className="glass group rounded-2xl p-4 text-left transition hover:-translate-y-0.5 hover:bg-white/[0.07]"
-      style={status !== 'ok' ? { boxShadow: `0 0 0 1px ${color}66, 0 0 24px ${color}33` } : undefined}
+      className="glass rounded-xl p-4 text-left hover:bg-slate-50"
+      style={status !== 'ok' ? { borderColor: color } : undefined}
     >
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-2">
           <StatusDot status={status} pulse />
-          <span className="font-mono text-xs text-cyan">{asset.id}</span>
+          <span className="font-mono text-xs text-blue-600">{asset.id}</span>
         </span>
-        <span className="font-mono text-sm" style={{ color: health >= 85 ? '#10B981' : health >= 65 ? '#F59E0B' : '#EF4444' }}>{health ?? '—'}</span>
+        <span className="font-mono text-sm" style={{ color: health >= 85 ? '#059669' : health >= 65 ? '#D97706' : '#DC2626' }}>{health ?? '—'}</span>
       </div>
-      <p className="mt-1 truncate text-sm font-medium text-white">{asset.name}</p>
+      <p className="mt-1 truncate text-sm font-medium text-slate-900">{asset.name}</p>
       <p className="text-[11px] text-slate-500">{TYPE_LABEL[asset.asset_type]}</p>
       <div className="mt-3 flex items-end justify-between gap-2">
         <div>
           <p className="text-[10px] uppercase tracking-wider text-slate-500">{METRICS[metric].short}</p>
-          <p className="font-mono text-sm text-slate-100">
+          <p className="font-mono text-sm text-slate-900">
             {fmtNum(reading?.[metric], METRICS[metric].digits)} <span className="text-[10px] text-slate-500">{METRICS[metric].unit}</span>
           </p>
         </div>
@@ -74,7 +74,7 @@ function AlertFeed() {
   const recent = alerts.filter((a) => a.status !== 'resolved').slice(0, 7)
   return (
     <Card className="flex flex-col">
-      <CardHeader title="Live alert feed" icon={Bell} right={<Link to="/alerts" className="text-xs text-cyan hover:underline">All alerts</Link>} />
+      <CardHeader title="Live alert feed" icon={Bell} right={<Link to="/alerts" className="text-xs text-blue-600 hover:underline">All alerts</Link>} />
       <div className="flex-1 space-y-1.5 p-3">
         {!recent.length && <EmptyState title="No active alerts">All assets within normal limits.</EmptyState>}
         {recent.map((a) => {
@@ -83,12 +83,12 @@ function AlertFeed() {
             <button
               key={a.id}
               onClick={() => navigate(`/alerts?alert=${a.id}`)}
-              className="flex w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-white/[0.04]"
+              className="flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-slate-50"
             >
-              <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.severity === 'critical' && a.status === 'open' ? 'blink' : ''}`} style={{ background: sev.color, boxShadow: `0 0 8px ${sev.color}` }} />
+              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: sev.color }} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-slate-100">
-                  <span className="font-mono text-xs text-slate-400">{a.asset_id}</span> · {a.title}
+                <p className="truncate text-sm text-slate-900">
+                  <span className="font-mono text-xs text-slate-600">{a.asset_id}</span> · {a.title}
                 </p>
                 <p className="truncate text-xs text-slate-500">{a.message}</p>
               </div>
@@ -122,7 +122,7 @@ export default function CommandCenter() {
     )
   }, [assets, history])
 
-  const ringColor = health == null ? '#64748B' : health >= 85 ? '#10B981' : health >= 65 ? '#F59E0B' : '#EF4444'
+  const ringColor = health == null ? '#64748B' : health >= 85 ? '#059669' : health >= 65 ? '#D97706' : '#DC2626'
 
   return (
     <Stagger>
@@ -134,10 +134,10 @@ export default function CommandCenter() {
 
       <div className="grid gap-4 xl:grid-cols-[320px_1fr]">
         <Item>
-          <Card className="flex h-full flex-col items-center justify-center gap-4 p-6" glow={criticalOpen ? '#EF4444' : undefined}>
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Plant health score</p>
+          <Card className="flex h-full flex-col items-center justify-center gap-4 p-6" glow={criticalOpen ? '#DC2626' : undefined}>
+            <p className="text-sm font-medium text-slate-600">Plant health score</p>
             <Ring value={health} size={190} stroke={14} color={ringColor}>
-              <span className="font-mono text-5xl font-semibold text-white"><CountUp value={health} /></span>
+              <span className="font-mono text-5xl font-semibold text-slate-900"><CountUp value={health} /></span>
               <span className="text-xs text-slate-500">of 100</span>
             </Ring>
             <div className="flex gap-4 text-xs">
@@ -149,12 +149,12 @@ export default function CommandCenter() {
         </Item>
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-          <Item><KpiTile icon={Bell} label="Active alerts" value={activeAlerts} color={criticalOpen ? '#EF4444' : '#F59E0B'} trend={criticalOpen ? `${criticalOpen} critical open` : 'none critical'} /></Item>
+          <Item><KpiTile icon={Bell} label="Active alerts" value={activeAlerts} color={criticalOpen ? '#DC2626' : '#D97706'} trend={criticalOpen ? `${criticalOpen} critical open` : 'none critical'} /></Item>
           <Item><KpiTile icon={Zap} label="Power now" value={kpis.power_kw} unit="kW" spark={powerSeries} trend="all assets, live" /></Item>
-          <Item><KpiTile icon={IndianRupee} label="Energy cost / day" value={kpis.cost_inr_per_day} prefix="₹" color="#3B82F6" trend="at ₹8.5 / kWh" /></Item>
-          <Item><KpiTile icon={HeartPulse} label="Plant uptime" value={kpis.uptime_pct} digits={1} unit="%" color="#10B981" trend="last 30 days" /></Item>
-          <Item><KpiTile icon={Leaf} label="Energy intensity" value={kpis.energy_intensity_kwh_per_m3} digits={3} unit="kWh/m³" color="#10B981" trend="per m³ moved" /></Item>
-          <Item><KpiTile icon={Gauge} label="MTBF / MTTR" value={kpis.mtbf_hours} unit={`h / ${kpis.mttr_hours ?? '—'} h`} color="#38BDF8" trend="mean time between failures / to repair" /></Item>
+          <Item><KpiTile icon={IndianRupee} label="Energy cost / day" value={kpis.cost_inr_per_day} prefix="₹" color="#0EA5E9" trend="at ₹8.5 / kWh" /></Item>
+          <Item><KpiTile icon={HeartPulse} label="Plant uptime" value={kpis.uptime_pct} digits={1} unit="%" color="#059669" trend="last 30 days" /></Item>
+          <Item><KpiTile icon={Leaf} label="Energy intensity" value={kpis.energy_intensity_kwh_per_m3} digits={3} unit="kWh/m³" color="#059669" trend="per m³ moved" /></Item>
+          <Item><KpiTile icon={Gauge} label="MTBF / MTTR" value={kpis.mtbf_hours} unit={`h / ${kpis.mttr_hours ?? '—'} h`} color="#0284C7" trend="mean time between failures / to repair" /></Item>
         </div>
       </div>
 
@@ -162,7 +162,7 @@ export default function CommandCenter() {
         <Item>
           <Card className="p-4">
             <div className="mb-3 flex items-center justify-between px-1">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-white"><Activity size={15} className="text-cyan" /> Assets</h3>
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><Activity size={15} className="text-blue-600" /> Assets</h3>
               <span className="text-xs text-slate-500">Click an asset for details</span>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">

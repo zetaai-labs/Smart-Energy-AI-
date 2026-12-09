@@ -27,24 +27,24 @@ function ForecastChart({ f, horizonHours }) {
       dataZoom: [{ type: 'inside' }],
       series: [
         { type: 'line', name: 'band-base', data: lower, stack: 'band', symbol: 'none', lineStyle: { opacity: 0 }, tooltip: { show: false } },
-        { type: 'line', name: 'Confidence band', data: band, stack: 'band', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(59,130,246,0.18)' }, itemStyle: { color: 'rgba(59,130,246,0.5)' }, tooltip: { show: false } },
+        { type: 'line', name: 'Confidence band', data: band, stack: 'band', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(14,165,233,0.18)' }, itemStyle: { color: 'rgba(14,165,233,0.5)' }, tooltip: { show: false } },
         {
           type: 'line', name: 'Forecast', data: points.map((p) => [ts(p.ds), p.yhat]), symbol: 'none', smooth: 0.3,
-          lineStyle: { color: '#3B82F6', width: 2, type: 'dashed' }, itemStyle: { color: '#3B82F6' },
+          lineStyle: { color: '#0EA5E9', width: 2, type: 'dashed' }, itemStyle: { color: '#0EA5E9' },
           markArea: {
             silent: true,
-            itemStyle: { color: 'rgba(239,68,68,0.10)' },
+            itemStyle: { color: 'rgba(220,38,38,0.10)' },
             data: (f.peak_warnings ?? []).filter((w) => ts(w.start) <= end).map((w) => [{ xAxis: ts(w.start) - 1800_000, name: 'peak' }, { xAxis: ts(w.end) + 1800_000 }]),
-            label: { color: '#FCA5A5', fontSize: 10 },
+            label: { color: '#B91C1C', fontSize: 10 },
           },
           markPoint: peak ? {
-            symbol: 'pin', symbolSize: 42, itemStyle: { color: '#EF4444' },
+            symbol: 'pin', symbolSize: 42, itemStyle: { color: '#DC2626' },
             label: { color: '#fff', fontSize: 9, formatter: () => `${Math.round(peak.yhat)}` },
             data: [{ coord: [ts(peak.ds), peak.yhat], name: 'Peak' }],
           } : undefined,
-          markLine: f.peak_threshold_kw ? { symbol: 'none', silent: true, data: [{ yAxis: f.peak_threshold_kw, lineStyle: { color: '#EF4444', type: 'dotted' }, label: { formatter: 'peak limit', color: '#FCA5A5', fontSize: 10 } }] } : undefined,
+          markLine: f.peak_threshold_kw ? { symbol: 'none', silent: true, data: [{ yAxis: f.peak_threshold_kw, lineStyle: { color: '#DC2626', type: 'dotted' }, label: { formatter: 'peak limit', color: '#B91C1C', fontSize: 10 } }] } : undefined,
         },
-        { type: 'line', name: 'Actual', data: (f.actual ?? []).map((p) => [ts(p.ds), p.y]), symbol: 'none', smooth: 0.3, lineStyle: { color: '#22D3EE', width: 2 }, itemStyle: { color: '#22D3EE' }, areaStyle: { color: 'rgba(34,211,238,0.07)' } },
+        { type: 'line', name: 'Actual', data: (f.actual ?? []).map((p) => [ts(p.ds), p.y]), symbol: 'none', smooth: 0.3, lineStyle: { color: '#2563EB', width: 2 }, itemStyle: { color: '#2563EB' }, areaStyle: { color: 'rgba(37,99,235,0.07)' } },
       ],
     }
   }, [f, horizonHours])
@@ -72,8 +72,8 @@ function TopConsumers({ consumers }) {
     yAxis: { type: 'category', inverse: true, data: consumers.map((c) => c.asset_id), ...AXIS, axisLine: { show: false } },
     series: [{
       type: 'bar', data: consumers.map((c) => c.power_kw), barWidth: 14,
-      itemStyle: { borderRadius: 7, color: { type: 'linear', x: 0, y: 0, x2: 1, y2: 0, colorStops: [{ offset: 0, color: '#3B82F6' }, { offset: 1, color: '#22D3EE' }] } },
-      label: { show: true, position: 'right', color: '#CBD5E1', fontSize: 11, formatter: (p) => `${fmtNum(p.value)} kW` },
+      itemStyle: { borderRadius: 7, color: '#2563EB' },
+      label: { show: true, position: 'right', color: '#475569', fontSize: 11, formatter: (p) => `${fmtNum(p.value)} kW` },
     }],
   }), [consumers])
   return <EChart option={option} height={150} />
@@ -109,8 +109,8 @@ export default function Energy() {
         ].map(([Icon, label, value, sub]) => (
           <Item key={label}>
             <Card className="h-full p-4">
-              <p className="flex items-center gap-2 text-xs text-slate-400"><Icon size={14} className="text-cyan" /> {label}</p>
-              <p className="mt-2 font-mono text-2xl font-semibold text-white">{value}</p>
+              <p className="flex items-center gap-2 text-xs text-slate-600"><Icon size={14} className="text-blue-600" /> {label}</p>
+              <p className="mt-2 font-mono text-2xl font-semibold text-slate-900">{value}</p>
               {sub && <p className="text-[11px] text-slate-500">{sub}</p>}
             </Card>
           </Item>
@@ -122,11 +122,11 @@ export default function Energy() {
           <CardHeader
             title="Plant load: actual vs forecast"
             subtitle="Solid = measured · dashed = forecast · shaded red = peak warning window"
-            right={(f.peak_warnings ?? []).length ? <span className="rounded bg-critical/15 px-2 py-0.5 text-[11px] text-[#FCA5A5]">{f.peak_warnings.length} peak window{f.peak_warnings.length > 1 ? 's' : ''}</span> : null}
+            right={(f.peak_warnings ?? []).length ? <span className="rounded bg-critical/15 px-2 py-0.5 text-[11px] text-[#B91C1C]">{f.peak_warnings.length} peak window{f.peak_warnings.length > 1 ? 's' : ''}</span> : null}
           />
           <div className="px-2 pb-2"><ForecastChart f={f} horizonHours={hours} /></div>
           {(f.peak_warnings ?? []).slice(0, 3).map((w) => (
-            <p key={w.start} className="border-t border-white/[0.05] px-5 py-2 text-xs text-[#FCA5A5]">
+            <p key={w.start} className="border-t border-slate-200 px-5 py-2 text-xs text-[#B91C1C]">
               ⚠ {w.message ?? `Peak up to ${fmtNum(w.max_kw)} kW`} · {shortDateTime(parseTime(w.start))}
             </p>
           ))}
@@ -135,12 +135,12 @@ export default function Energy() {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Item>
-          <Card className="h-full p-5" glow={perDay > 0 ? '#10B981' : undefined}>
-            <p className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-400">Money you can save <SourceBadge source={insightSource} /></p>
-            <p className="mt-3 font-mono text-4xl font-semibold text-[#34D399]">₹<CountUp value={perDay} /><span className="text-base text-slate-500"> / day</span></p>
+          <Card className="h-full p-5" glow={perDay > 0 ? '#059669' : undefined}>
+            <p className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-600">Money you can save <SourceBadge source={insightSource} /></p>
+            <p className="mt-3 font-mono text-4xl font-semibold text-[#059669]">₹<CountUp value={perDay} /><span className="text-base text-slate-500"> / day</span></p>
             <p className="mt-1 text-xs text-slate-500">≈ {fmtInr(perDay * 30)} per month if the waste below is fixed</p>
-            <div className="mt-4 rounded-xl bg-white/[0.03] p-3 text-xs text-slate-400">
-              Lost so far today: <span className="text-base text-white"><SavedCounter perDay={perDay} /></span>
+            <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+              Lost so far today: <span className="text-base text-slate-900"><SavedCounter perDay={perDay} /></span>
             </div>
           </Card>
         </Item>
@@ -152,12 +152,12 @@ export default function Energy() {
             ) : (
               <div className="grid gap-3 p-4 sm:grid-cols-2">
                 {insights.waste.map((w) => (
-                  <div key={w.asset_id} className="rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/[0.06] p-3">
-                    <p className="text-sm font-medium text-white"><span className="font-mono text-xs text-cyan">{w.asset_id}</span> {w.name}</p>
-                    <p className="mt-1 text-xs text-slate-400">{w.reason}</p>
+                  <div key={w.asset_id} className="rounded-xl border border-[#D97706]/30 bg-[#D97706]/[0.06] p-3">
+                    <p className="text-sm font-medium text-slate-900"><span className="font-mono text-xs text-blue-600">{w.asset_id}</span> {w.name}</p>
+                    <p className="mt-1 text-xs text-slate-600">{w.reason}</p>
                     <div className="mt-2 flex items-end justify-between">
-                      <p className="font-mono text-lg text-[#FCD34D]">+{fmtNum(w.excess_kw)} kW</p>
-                      <p className="text-xs text-slate-400">{fmtInr(w.cost_inr_per_day)}/day</p>
+                      <p className="font-mono text-lg text-[#B45309]">+{fmtNum(w.excess_kw)} kW</p>
+                      <p className="text-xs text-slate-600">{fmtInr(w.cost_inr_per_day)}/day</p>
                     </div>
                     <button
                       onClick={() => openCopilot({ question: `${w.asset_id} uses ${fmtNum(w.excess_kw)} kW more than normal for its load. What could cause this and how do we fix it?`, assetId: w.asset_id })}

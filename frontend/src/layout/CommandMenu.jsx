@@ -9,7 +9,7 @@ import { useLive, useUi } from '../store/live'
 import { NAV } from './nav'
 
 const itemClass =
-  'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-300 data-[selected=true]:bg-cyan/10 data-[selected=true]:text-white'
+  'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-700 data-[selected=true]:bg-blue-50 data-[selected=true]:text-slate-900'
 
 // Ctrl+K / Cmd+K command menu
 export default function CommandMenu() {
@@ -46,14 +46,14 @@ export default function CommandMenu() {
         if (!v) setSearch('')
       }}
       label="Command menu"
-      overlayClassName="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm"
-      contentClassName="fixed left-1/2 top-[14vh] z-[71] w-[min(94vw,580px)] -translate-x-1/2 overflow-hidden rounded-2xl border border-white/10 bg-[#0B1120]/95 shadow-2xl backdrop-blur-xl"
+      overlayClassName="fixed inset-0 z-[70] bg-slate-900/30"
+      contentClassName="fixed left-1/2 top-[14vh] z-[71] w-[min(94vw,580px)] -translate-x-1/2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
     >
       <Command.Input
         value={search}
         onValueChange={setSearch}
         placeholder="Go to a page, find an asset, inject a fault, or ask the Copilot…"
-        className="w-full border-b border-white/[0.08] bg-transparent px-4 py-3.5 text-sm text-white outline-none placeholder:text-slate-500"
+        className="w-full border-b border-slate-200 bg-transparent px-4 py-3.5 text-sm text-slate-900 outline-none placeholder:text-slate-500"
       />
       <Command.List className="max-h-[56vh] overflow-y-auto p-2">
         <Command.Empty className="px-3 py-6 text-center text-sm text-slate-500">No results.</Command.Empty>
@@ -64,7 +64,7 @@ export default function CommandMenu() {
             onSelect={run(() => openCopilot({ question: search.trim() }))}
             className={itemClass}
           >
-            <Bot size={15} className="text-cyan" /> Ask Copilot: <span className="truncate text-white">“{search.trim()}”</span>
+            <Bot size={15} className="text-blue-600" /> Ask Copilot: <span className="truncate text-slate-900">“{search.trim()}”</span>
           </Command.Item>
         )}
         <Command.Group heading="Pages" className="text-[11px] text-slate-500 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5">
@@ -77,7 +77,7 @@ export default function CommandMenu() {
         <Command.Group heading="Assets" className="text-[11px] text-slate-500 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5">
           {assets.map((a) => (
             <Command.Item key={a.id} value={`asset ${a.id} ${a.name}`} onSelect={run(() => openAsset(a.id))} className={itemClass}>
-              <span className="w-12 font-mono text-xs text-cyan">{a.id}</span> {a.name}
+              <span className="w-12 font-mono text-xs text-blue-600">{a.id}</span> {a.name}
             </Command.Item>
           ))}
         </Command.Group>

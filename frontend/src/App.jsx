@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import LiveEngine from './data/LiveEngine'
 import AppLayout from './layout/AppLayout'
 
-// Every page is its own chunk (code-splitting); the 3D twin pulls three.js only when opened.
+// Every page is its own chunk (code-splitting).
 const Landing = lazy(() => import('./pages/Landing'))
 const CommandCenter = lazy(() => import('./pages/CommandCenter'))
 const DigitalTwin = lazy(() => import('./pages/DigitalTwin'))

@@ -2,7 +2,7 @@ import { Activity, Bell, Box, ChartColumn, LayoutDashboard, Radar, Route, Wrench
 
 export const NAV = [
   { to: '/command-center', label: 'Command Center', icon: LayoutDashboard, desc: 'Plant overview, KPIs and live alerts' },
-  { to: '/twin', label: 'Digital Twin', icon: Box, desc: '3D plant with live status colours' },
+  { to: '/twin', label: 'Digital Twin', icon: Box, desc: 'Plant map with live status colours' },
   { to: '/sensors', label: 'Live Sensors', icon: Activity, desc: 'Streaming charts and gauges' },
   { to: '/anomalies', label: 'Anomaly Center', icon: Radar, desc: 'Anomaly scores, heatmap and AI explanations' },
   { to: '/pipeline', label: 'Pipeline Flow', icon: Route, desc: 'Flow assurance and leak location' },

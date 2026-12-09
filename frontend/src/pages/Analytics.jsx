@@ -24,9 +24,9 @@ function TrendsChart({ points }) {
       { type: 'value', name: 'alerts', ...AXIS, splitLine: { show: false }, nameTextStyle: { color: '#64748B', fontSize: 10 } },
     ],
     series: [
-      { type: 'bar', name: 'Energy (MWh)', data: points.map((p) => +(p.energy_kwh / 1000).toFixed(1)), barWidth: '45%', itemStyle: { borderRadius: [4, 4, 0, 0], color: '#3B82F6' } },
-      { type: 'line', name: 'Throughput (k m³)', data: points.map((p) => +(p.throughput_m3 / 1000).toFixed(1)), smooth: 0.3, symbolSize: 5, lineStyle: { color: '#22D3EE', width: 2 }, itemStyle: { color: '#22D3EE' } },
-      { type: 'line', name: 'Alerts', yAxisIndex: 1, data: points.map((p) => p.alerts), step: 'middle', symbol: 'none', lineStyle: { color: '#F97316', width: 1.5 }, itemStyle: { color: '#F97316' } },
+      { type: 'bar', name: 'Energy (MWh)', data: points.map((p) => +(p.energy_kwh / 1000).toFixed(1)), barWidth: '45%', itemStyle: { borderRadius: [4, 4, 0, 0], color: '#0EA5E9' } },
+      { type: 'line', name: 'Throughput (k m³)', data: points.map((p) => +(p.throughput_m3 / 1000).toFixed(1)), smooth: 0.3, symbolSize: 5, lineStyle: { color: '#2563EB', width: 2 }, itemStyle: { color: '#2563EB' } },
+      { type: 'line', name: 'Alerts', yAxisIndex: 1, data: points.map((p) => p.alerts), step: 'middle', symbol: 'none', lineStyle: { color: '#EA580C', width: 1.5 }, itemStyle: { color: '#EA580C' } },
     ],
   }), [points])
   return <EChart option={option} height={300} />
@@ -43,8 +43,8 @@ function CorrelationHeatmap({ history, metrics }) {
       tooltip: { ...TOOLTIP, trigger: 'item', formatter: (p) => `${labels[p.value[1]]} × ${labels[p.value[0]]}: <b>${p.value[2]}</b>` },
       xAxis: { type: 'category', data: labels, ...AXIS },
       yAxis: { type: 'category', data: labels, ...AXIS },
-      visualMap: { min: -1, max: 1, orient: 'horizontal', left: 'center', bottom: 0, itemHeight: 140, itemWidth: 10, textStyle: { color: '#64748B', fontSize: 10 }, inRange: { color: ['#3B82F6', '#0B1120', '#F97316'] } },
-      series: [{ type: 'heatmap', data, label: { show: true, color: '#E2E8F0', fontSize: 11, fontFamily: 'JetBrains Mono Variable, monospace' }, itemStyle: { borderColor: '#070B14', borderWidth: 2, borderRadius: 4 } }],
+      visualMap: { min: -1, max: 1, orient: 'horizontal', left: 'center', bottom: 0, itemHeight: 140, itemWidth: 10, textStyle: { color: '#64748B', fontSize: 10 }, inRange: { color: ['#2563EB', '#F8FAFC', '#EA580C'] } },
+      series: [{ type: 'heatmap', data, label: { show: true, color: '#1E293B', fontSize: 11 }, itemStyle: { borderColor: '#fff', borderWidth: 2, borderRadius: 4 } }],
     }
   }, [history, metrics])
   return <EChart option={option} height={300} />
@@ -148,8 +148,8 @@ ${alerts.filter((a) => a.status !== 'resolved').map((a) => `<tr><td>${a.asset_id
       </Item>
 
       <Item className="mb-4">
-        <Card className="flex flex-wrap items-end gap-3 p-4 text-xs text-slate-400">
-          <span className="w-full text-sm font-semibold text-white md:w-auto md:pr-2">Compare two periods</span>
+        <Card className="flex flex-wrap items-end gap-3 p-4 text-xs text-slate-600">
+          <span className="w-full text-sm font-semibold text-slate-900 md:w-auto md:pr-2">Compare two periods</span>
           {[['a_start', 'A from'], ['a_end', 'A to'], ['b_start', 'B from'], ['b_end', 'B to']].map(([k, l]) => (
             <label key={k} className="flex flex-col gap-1">
               {l}
@@ -183,9 +183,9 @@ ${alerts.filter((a) => a.status !== 'resolved').map((a) => `<tr><td>${a.asset_id
           return (
             <Item key={label}>
               <Card className="h-full p-4">
-                <p className="text-xs text-slate-400">{label} · {periodLabel(A)}</p>
-                <p className="mt-1 font-mono text-2xl font-semibold text-white">{fmtNum(a, unit === 'h' ? 1 : 0)} <span className="text-xs text-slate-500">{unit}</span></p>
-                <p className="mt-1 flex items-center gap-1 text-xs" style={{ color: good ? '#34D399' : '#F87171' }}>
+                <p className="text-xs text-slate-600">{label} · {periodLabel(A)}</p>
+                <p className="mt-1 font-mono text-2xl font-semibold text-slate-900">{fmtNum(a, unit === 'h' ? 1 : 0)} <span className="text-xs text-slate-500">{unit}</span></p>
+                <p className="mt-1 flex items-center gap-1 text-xs" style={{ color: good ? '#059669' : '#DC2626' }}>
                   <Icon size={13} /> {fromZero ? `new (none in the previous period)` : `${c >= 0 ? '+' : ''}${c.toFixed(1)}% vs previous period`}
                 </p>
                 <p className="text-[11px] text-slate-500">{periodLabel(B)}: {fmtNum(b, unit === 'h' ? 1 : 0)} {unit}</p>
@@ -207,8 +207,8 @@ ${alerts.filter((a) => a.status !== 'resolved').map((a) => `<tr><td>${a.asset_id
             <CardHeader title="Auto-insights" subtitle="Written from the numbers on this page" icon={Sparkles} />
             <ul className="space-y-2.5 p-5">
               {autoInsights.map((t) => (
-                <li key={t} className="flex gap-2.5 text-sm text-slate-300">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan" /> {t}
+                <li key={t} className="flex gap-2.5 text-sm text-slate-700">
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" /> {t}
                 </li>
               ))}
             </ul>
@@ -244,8 +244,8 @@ ${alerts.filter((a) => a.status !== 'resolved').map((a) => `<tr><td>${a.asset_id
                   xAxis: { type: 'category', data: thisWeek.map((p) => new Date(p.date).toLocaleDateString([], { weekday: 'short' })), ...AXIS },
                   yAxis: { type: 'value', scale: true, ...AXIS },
                   series: [
-                    { type: 'bar', name: 'Earlier', data: lastWeek.map((p) => +(p.energy_kwh / 1000).toFixed(1)), itemStyle: { color: 'rgba(148,163,184,0.35)', borderRadius: [3, 3, 0, 0] } },
-                    { type: 'bar', name: 'Recent', data: thisWeek.map((p) => +(p.energy_kwh / 1000).toFixed(1)), itemStyle: { color: '#22D3EE', borderRadius: [3, 3, 0, 0] } },
+                    { type: 'bar', name: 'Earlier', data: lastWeek.map((p) => +(p.energy_kwh / 1000).toFixed(1)), itemStyle: { color: '#CBD5E1', borderRadius: [3, 3, 0, 0] } },
+                    { type: 'bar', name: 'Recent', data: thisWeek.map((p) => +(p.energy_kwh / 1000).toFixed(1)), itemStyle: { color: '#2563EB', borderRadius: [3, 3, 0, 0] } },
                   ],
                 }}
               />

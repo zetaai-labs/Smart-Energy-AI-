@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Droplets, Route } from 'lucide-react'
 import EChart from '../components/EChart'
 import { Card, CardHeader, Item, PageHeader, SourceBadge, Stagger, StatusBadge } from '../components/ui'
@@ -11,67 +11,29 @@ import { useLive } from '../store/live'
 
 const W = 760
 const PIPE_Y = 46
-const N = 26
 
-// Animated pipe: particles move at a speed proportional to flow; after a leak the
-// particles thin out (less flow reaches the outlet).
+// Static pipe diagram: the pipe is filled in its status colour; after a leak the fill is
+// lighter (less flow reaches the outlet) and the leak position is marked.
 function FlowPipe({ seg }) {
-  const group = useRef(null)
-  const speed = useRef(0)
-  const state = seg.state
-  const color = statusColor(state === 'normal' ? 'ok' : state)
-  useEffect(() => {
-    speed.current = (seg.flow_in ?? 0) / 8 // px per second
-  }, [seg.flow_in])
-
-  useEffect(() => {
-    let raf
-    let offset = 0
-    let last = performance.now()
-    const gap = W / N
-    const step = (now) => {
-      offset = (offset + ((now - last) / 1000) * speed.current) % gap
-      last = now
-      const dots = group.current?.children ?? []
-      for (let i = 0; i < dots.length; i++) dots[i].setAttribute('cx', String(40 + ((i * gap + offset) % (W - 80))))
-      raf = requestAnimationFrame(step)
-    }
-    raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
-  }, [])
-
+  const color = statusColor(seg.state === 'normal' ? 'ok' : seg.state)
   const leakX = seg.leak_position != null ? 40 + seg.leak_position * (W - 80) : null
-  const outRatio = seg.flow_in ? seg.flow_out / seg.flow_in : 1
+  const end = W - 40
   return (
     <svg viewBox={`0 0 ${W} 92`} className="w-full">
-      <defs>
-        <linearGradient id={`pipe-${seg.segment_id}`} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#1e293b" />
-          <stop offset="0.5" stopColor="#0f172a" />
-          <stop offset="1" stopColor="#1e293b" />
-        </linearGradient>
-        <clipPath id={`clip-${seg.segment_id}`}><rect x="40" y={PIPE_Y - 13} width={W - 80} height="26" rx="13" /></clipPath>
-      </defs>
-      <rect x="40" y={PIPE_Y - 15} width={W - 80} height="30" rx="15" fill={`url(#pipe-${seg.segment_id})`} stroke={color} strokeOpacity="0.6" strokeWidth="1.5" style={{ filter: `drop-shadow(0 0 6px ${color}66)` }} />
-      <g ref={group} clipPath={`url(#clip-${seg.segment_id})`}>
-        {Array.from({ length: N }, (_, i) => {
-          const x = 40 + i * (W / N)
-          const faded = leakX != null && x > leakX
-          return <circle key={i} cx={x} cy={PIPE_Y + ((i % 3) - 1) * 5} r={faded ? 2.2 * outRatio : 2.6} fill={color} opacity={faded ? 0.45 : 0.9} />
-        })}
-      </g>
-      {[40, W - 40].map((x, i) => (
+      <rect x="40" y={PIPE_Y - 12} width={W - 80} height="24" rx="12" fill="#F1F5F9" stroke="#CBD5E1" />
+      <rect x="44" y={PIPE_Y - 8} width={(leakX ?? end) - 44} height="16" rx="8" fill={color} opacity="0.75" />
+      {leakX != null && <rect x={leakX} y={PIPE_Y - 8} width={end - 4 - leakX} height="16" rx="8" fill={color} opacity="0.3" />}
+      {[40, end].map((x, i) => (
         <g key={x}>
-          <rect x={x - 8} y={PIPE_Y - 20} width="16" height="40" rx="3" fill="#0B1120" stroke="rgba(255,255,255,0.2)" />
-          <text x={x} y={PIPE_Y + 36} textAnchor="middle" fontSize="10" fill="#64748B">{i ? 'OUTLET' : 'INLET'}</text>
+          <rect x={x - 7} y={PIPE_Y - 18} width="14" height="36" rx="3" fill="#fff" stroke="#94A3B8" />
+          <text x={x} y={PIPE_Y + 34} textAnchor="middle" fontSize="10" fill="#64748B">{i ? 'OUTLET' : 'INLET'}</text>
         </g>
       ))}
       {leakX != null && (
         <g>
-          <circle cx={leakX} cy={PIPE_Y} r="16" fill="none" stroke="#EF4444" strokeWidth="2" className="blink" />
-          <circle cx={leakX} cy={PIPE_Y} r="5" fill="#EF4444" />
-          <path d={`M${leakX} ${PIPE_Y + 14} q -6 10 0 16 q 6 -6 0 -16`} fill="#EF4444" className="blink" />
-          <text x={leakX} y={PIPE_Y - 22} textAnchor="middle" fontSize="11" fill="#FCA5A5" fontWeight="600">LEAK ~{Math.round(seg.leak_position * 100)}%</text>
+          <line x1={leakX} x2={leakX} y1={PIPE_Y - 16} y2={PIPE_Y + 16} stroke="#DC2626" strokeWidth="2" />
+          <circle cx={leakX} cy={PIPE_Y} r="5" fill="#DC2626" />
+          <text x={leakX} y={PIPE_Y - 22} textAnchor="middle" fontSize="11" fill="#B91C1C" fontWeight="600">LEAK ~{Math.round(seg.leak_position * 100)}%</text>
         </g>
       )}
     </svg>
@@ -81,10 +43,10 @@ function FlowPipe({ seg }) {
 function SegmentCard({ seg, selected, onSelect }) {
   const status = seg.state === 'normal' ? 'ok' : seg.state
   return (
-    <Card className={`cursor-pointer p-4 transition ${selected ? 'ring-1 ring-cyan/40' : ''}`} glow={seg.state === 'leak' ? '#EF4444' : undefined} onClick={onSelect}>
+    <Card className={`cursor-pointer p-4 ${selected ? 'ring-1 ring-blue-500' : ''}`} glow={seg.state === 'leak' ? '#DC2626' : undefined} onClick={onSelect}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-sm font-medium text-white"><span className="font-mono text-xs text-cyan">{seg.segment_id}</span> {seg.name}</p>
+          <p className="text-sm font-medium text-slate-900"><span className="font-mono text-xs text-blue-600">{seg.segment_id}</span> {seg.name}</p>
         </div>
         <StatusBadge status={status} label={seg.state === 'normal' ? 'Flowing normally' : undefined} />
       </div>
@@ -98,7 +60,7 @@ function SegmentCard({ seg, selected, onSelect }) {
         ].map(([l, v, u]) => (
           <div key={l}>
             <p className="text-slate-500">{l}</p>
-            <p className="font-mono text-sm text-white">{v} <span className="text-[10px] text-slate-500">{u}</span></p>
+            <p className="font-mono text-sm text-slate-900">{v} <span className="text-[10px] text-slate-500">{u}</span></p>
           </div>
         ))}
       </div>
@@ -128,7 +90,7 @@ function PressureProfile({ segments }) {
       xAxis: { type: 'category', data: xs.map((x) => `${x}%`), name: 'position along segment', nameLocation: 'middle', nameGap: 26, nameTextStyle: { color: '#64748B', fontSize: 10 }, ...AXIS },
       yAxis: { type: 'value', scale: true, ...AXIS, name: 'bar', nameTextStyle: { color: '#64748B', fontSize: 10 } },
       series: segments.map((s, i) => {
-        const color = ['#22D3EE', '#3B82F6', '#A78BFA'][i % 3]
+        const color = ['#2563EB', '#0EA5E9', '#7C3AED'][i % 3]
         const pin = s.inlet_pressure ?? 0
         const pout = s.outlet_pressure ?? 0
         const leak = s.leak_position
@@ -141,7 +103,7 @@ function PressureProfile({ segments }) {
         })
         return {
           type: 'line', name: s.segment_id, data, smooth: 0.2, symbolSize: 4, lineStyle: { width: 2, color }, itemStyle: { color },
-          markLine: leak != null ? { symbol: 'none', silent: true, data: [{ xAxis: `${Math.round((leak * 100) / 5) * 5}%`, lineStyle: { color: '#EF4444', type: 'dashed' }, label: { formatter: `leak ${s.segment_id}`, color: '#FCA5A5', fontSize: 10 } }] } : undefined,
+          markLine: leak != null ? { symbol: 'none', silent: true, data: [{ xAxis: `${Math.round((leak * 100) / 5) * 5}%`, lineStyle: { color: '#DC2626', type: 'dashed' }, label: { formatter: `leak ${s.segment_id}`, color: '#B91C1C', fontSize: 10 } }] } : undefined,
         }
       }),
     }
@@ -160,8 +122,8 @@ function FlowBalance({ segmentId }) {
       xAxis: { type: 'time', ...AXIS, splitLine: { show: false }, axisLabel: { ...AXIS.axisLabel, formatter: '{HH}:{mm}' } },
       yAxis: { type: 'value', scale: true, ...AXIS },
       series: [
-        { type: 'line', name: 'Inlet', showSymbol: false, data: rows.map((r) => [r.ts, r.inlet_flow ?? r.flow_rate]), lineStyle: { color: '#22D3EE', width: 2 }, itemStyle: { color: '#22D3EE' } },
-        { type: 'line', name: 'Outlet', showSymbol: false, data: rows.map((r) => [r.ts, r.outlet_flow ?? r.flow_rate]), lineStyle: { color: '#F59E0B', width: 2 }, itemStyle: { color: '#F59E0B' }, areaStyle: { color: 'rgba(245,158,11,0.06)' } },
+        { type: 'line', name: 'Inlet', showSymbol: false, data: rows.map((r) => [r.ts, r.inlet_flow ?? r.flow_rate]), lineStyle: { color: '#2563EB', width: 2 }, itemStyle: { color: '#2563EB' } },
+        { type: 'line', name: 'Outlet', showSymbol: false, data: rows.map((r) => [r.ts, r.outlet_flow ?? r.flow_rate]), lineStyle: { color: '#D97706', width: 2 }, itemStyle: { color: '#D97706' }, areaStyle: { color: 'rgba(217,119,6,0.06)' } },
       ],
       animation: false,
     }
