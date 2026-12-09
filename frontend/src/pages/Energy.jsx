@@ -161,7 +161,7 @@ export default function Energy() {
                     </div>
                     <button
                       onClick={() => openCopilot({ question: `${w.asset_id} uses ${fmtNum(w.excess_kw)} kW more than normal for its load. What could cause this and how do we fix it?`, assetId: w.asset_id })}
-                      className="mt-2 text-xs text-cyan hover:underline"
+                      className="btn btn-accent btn-sm mt-3"
                     >
                       Ask Copilot how to fix →
                     </button>

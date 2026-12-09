@@ -9,6 +9,7 @@ import AssetDrawer from './AssetDrawer'
 import CommandMenu from './CommandMenu'
 import DemoPanel from './DemoPanel'
 import Sidebar from './Sidebar'
+import StaleBanner from './StaleBanner'
 import TopBar from './TopBar'
 import TvMode from './TvMode'
 
@@ -32,7 +33,8 @@ export default function AppLayout() {
       {!tv && <Sidebar />}
       <div className={tv ? '' : 'lg:pl-64'}>
         {!tv && <TopBar />}
-        <main className={`mx-auto px-4 py-6 md:px-6 ${tv ? 'max-w-[1800px] text-[1.05rem]' : 'max-w-[1500px]'}`}>
+        {!tv && <StaleBanner />}
+        <main className={`mx-auto px-4 pt-6 pb-28 md:px-6 ${tv ? 'max-w-[1800px] text-[1.05rem]' : 'max-w-[1500px]'}`}>
           <AnimatePresence mode="wait">
             <motion.div
               key={pathname}

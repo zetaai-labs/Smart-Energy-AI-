@@ -108,7 +108,7 @@ function SegmentCard({ seg, selected, onSelect }) {
             e.stopPropagation()
             openCopilot({ question: `Possible leak on ${seg.segment_id} at about ${Math.round(seg.leak_position * 100)}% of its length. What should I do right now?`, assetId: seg.segment_id })
           }}
-          className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-critical px-3 py-1.5 text-xs font-semibold text-white"
+          className="btn btn-danger btn-sm mt-3"
         >
           <Droplets size={13} /> What do I do? Ask Copilot
         </button>

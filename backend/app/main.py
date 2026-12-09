@@ -7,6 +7,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.alerts import router as alerts_router
+from app.api.analytics import router as analytics_router
+from app.api.anomalies import router as anomalies_router
+from app.api.maintenance import router as maintenance_router
+from app.api.pipeline import router as pipeline_router
 from app.api.copilot import router as copilot_router, warm_up as copilot_warm_up
 from app.api.demo import router as demo_router
 from app.api.websocket import router as websocket_router
@@ -88,3 +92,7 @@ app.include_router(websocket_router)
 app.include_router(demo_router)
 app.include_router(alerts_router)
 app.include_router(copilot_router)
+app.include_router(anomalies_router)
+app.include_router(pipeline_router)
+app.include_router(maintenance_router)
+app.include_router(analytics_router)

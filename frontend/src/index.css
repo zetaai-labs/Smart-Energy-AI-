@@ -1,7 +1,5 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/space-grotesk";
-@import "@fontsource-variable/jetbrains-mono";
+/* Fonts are imported in main.jsx: a font problem can never break this stylesheet */
 
 /* Design system (plan section 5) */
 @theme {
@@ -42,10 +40,79 @@ body {
 }
 
 @utility glass {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.025));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 40px -22px rgba(0, 0, 0, 0.8);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
+}
+
+/* Buttons: always a visible filled background */
+@layer components {
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+    border-radius: 0.65rem; padding: 0.5rem 0.95rem;
+    font-size: 0.85rem; font-weight: 600; line-height: 1.2; white-space: nowrap;
+    border: 1px solid transparent; cursor: pointer;
+    transition: transform 150ms ease-out, background 200ms, box-shadow 200ms, border-color 200ms;
+  }
+  .btn:active { transform: translateY(1px) scale(0.99); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+  .btn-sm { padding: 0.35rem 0.7rem; font-size: 0.75rem; border-radius: 0.55rem; }
+  .btn-lg { padding: 0.85rem 1.6rem; font-size: 1rem; border-radius: 9999px; }
+
+  .btn-primary {
+    color: #04121c;
+    background: linear-gradient(135deg, #22D3EE, #3B82F6);
+    box-shadow: 0 6px 22px -6px rgba(34, 211, 238, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  .btn-primary:hover { box-shadow: 0 8px 30px -6px rgba(34, 211, 238, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+
+  .btn-secondary {
+    color: #E2E8F0;
+    background: linear-gradient(180deg, #1E293B, #162033);
+    border-color: rgba(148, 163, 184, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 14px -8px rgba(0, 0, 0, 0.8);
+  }
+  .btn-secondary:hover { background: linear-gradient(180deg, #273449, #1C2840); border-color: rgba(34, 211, 238, 0.5); color: #fff; }
+
+  .btn-accent {
+    color: #A5F3FC;
+    background: linear-gradient(180deg, rgba(34, 211, 238, 0.24), rgba(34, 211, 238, 0.12));
+    border-color: rgba(34, 211, 238, 0.45);
+  }
+  .btn-accent:hover { background: linear-gradient(180deg, rgba(34, 211, 238, 0.36), rgba(34, 211, 238, 0.2)); color: #fff; }
+
+  .btn-danger {
+    color: #fff;
+    background: linear-gradient(135deg, #F87171, #DC2626);
+    box-shadow: 0 6px 22px -6px rgba(239, 68, 68, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  .btn-danger:hover { box-shadow: 0 8px 30px -6px rgba(239, 68, 68, 0.9); }
+
+  .btn-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.25rem; height: 2.25rem; border-radius: 0.65rem;
+    color: #CBD5E1; background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148, 163, 184, 0.22);
+    transition: background 200ms, color 200ms, border-color 200ms;
+  }
+  .btn-icon:hover { background: #273449; color: #fff; border-color: rgba(34, 211, 238, 0.5); }
+
+  .field {
+    border-radius: 0.65rem; border: 1px solid rgba(148, 163, 184, 0.28);
+    background: #0F172A; color: #E2E8F0; padding: 0.45rem 0.75rem; font-size: 0.85rem;
+    outline: none; color-scheme: dark; transition: border-color 200ms, box-shadow 200ms;
+  }
+  .field:focus { border-color: rgba(34, 211, 238, 0.7); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15); }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 9999px;
+    padding: 0.35rem 0.8rem; font-size: 0.75rem; font-weight: 500;
+    background: #162033; color: #94A3B8; border: 1px solid rgba(148, 163, 184, 0.22);
+    transition: all 200ms;
+  }
+  .chip:hover { color: #E2E8F0; border-color: rgba(148, 163, 184, 0.45); }
+  .chip-on { background: rgba(34, 211, 238, 0.16); color: #fff; border-color: rgba(34, 211, 238, 0.55); }
 }
 
 @utility font-display { font-family: var(--font-display); }

@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { Radar, Sparkles } from 'lucide-react'
 import EChart from '../components/EChart'
 import { Card, CardHeader, EmptyState, Item, PageHeader, Select, SourceBadge, Stagger, StatusBadge } from '../components/ui'
-import { anomalyScore } from '../data/derive'
-import { useAnomalies } from '../data/queries'
+import { anomalyScore, severityFromScore } from '../data/derive'
+import { useAnomalies, useAnomalyHeatmap } from '../data/queries'
 import { openCopilot } from '../features/copilot/copilotBus'
 import { AXIS, GRID, LEGEND, TOOLTIP } from '../lib/chartTheme'
 import { SEVERITY } from '../lib/severity'
@@ -15,6 +15,20 @@ const TYPE_LABEL = {
   flow_anomaly: 'Flow anomaly', energy_spike: 'Energy spike', stuck_sensor: 'Stuck sensor',
 }
 
+// Same bands as the severity chips: normal stays dark, only flagged hours light up
+const HEAT_SCALE = {
+  type: 'piecewise', orient: 'horizontal', left: 'center', bottom: 0, itemWidth: 14, itemHeight: 10,
+  textStyle: { color: '#94A3B8', fontSize: 10 },
+  pieces: [
+    { lt: 0.45, label: 'normal', color: '#0F2A3D' },
+    { gte: 0.45, lt: 0.6, label: 'elevated', color: '#155E75' },
+    { gte: 0.6, lt: 0.7, label: 'low', color: '#38BDF8' },
+    { gte: 0.7, lt: 0.8, label: 'medium', color: '#F59E0B' },
+    { gte: 0.8, lt: 0.9, label: 'high', color: '#F97316' },
+    { gte: 0.9, label: 'critical', color: '#EF4444' },
+  ],
+}
+
 function seeded(i) {
   const x = Math.sin(i * 78.233) * 43758.5453
   return x - Math.floor(x)
@@ -22,22 +36,36 @@ function seeded(i) {
 
 function ScoreTimeline({ assets, history }) {
   const option = useMemo(() => {
-    const series = assets.map((a, i) => ({
-      type: 'line', name: a.id, showSymbol: false, smooth: 0.3,
-      lineStyle: { width: 1.6, color: PALETTE[i % PALETTE.length] }, itemStyle: { color: PALETTE[i % PALETTE.length] },
-      data: (history[a.id] ?? []).map((r) => [r.ts, anomalyScore(a, r).score]),
-    }))
+    const flagged = []
+    const series = assets.map((a, i) => {
+      const data = (history[a.id] ?? []).map((r) => {
+        const score = anomalyScore(a, r).score
+        const sev = severityFromScore(score)
+        if (sev) flagged.push({ value: [r.ts, score], asset: a.id, itemStyle: { color: SEVERITY[sev].color, shadowBlur: 8, shadowColor: SEVERITY[sev].color } })
+        return [r.ts, score]
+      })
+      return {
+        type: 'line', name: a.id, showSymbol: false, smooth: 0.3, data,
+        lineStyle: { width: 1.2, color: PALETTE[i % PALETTE.length], opacity: 0.75 }, itemStyle: { color: PALETTE[i % PALETTE.length] },
+      }
+    })
+    // dots coloured by severity on every flagged reading
+    series.push({
+      type: 'scatter', name: 'flagged', symbolSize: 7, data: flagged, z: 5,
+      tooltip: { trigger: 'item', formatter: (p) => `${p.data.asset}<br/>score <b>${p.data.value[1].toFixed(2)}</b>` },
+    })
     series[0].markArea = {
       silent: true,
       data: [
-        [{ yAxis: 0.55, itemStyle: { color: 'rgba(245,158,11,0.05)' } }, { yAxis: 0.7 }],
-        [{ yAxis: 0.7, itemStyle: { color: 'rgba(249,115,22,0.07)' } }, { yAxis: 0.85 }],
-        [{ yAxis: 0.85, itemStyle: { color: 'rgba(239,68,68,0.09)' } }, { yAxis: 1 }],
+        [{ yAxis: 0.6, itemStyle: { color: 'rgba(56,189,248,0.04)' } }, { yAxis: 0.7 }],
+        [{ yAxis: 0.7, itemStyle: { color: 'rgba(245,158,11,0.05)' } }, { yAxis: 0.8 }],
+        [{ yAxis: 0.8, itemStyle: { color: 'rgba(249,115,22,0.07)' } }, { yAxis: 0.9 }],
+        [{ yAxis: 0.9, itemStyle: { color: 'rgba(239,68,68,0.09)' } }, { yAxis: 1 }],
       ],
     }
     return {
       grid: { ...GRID, top: 36 },
-      legend: { ...LEGEND, top: 0, type: 'scroll' },
+      legend: { ...LEGEND, top: 0, type: 'scroll', data: assets.map((a) => a.id) },
       tooltip: { ...TOOLTIP, valueFormatter: (v) => v?.toFixed(2) },
       xAxis: { type: 'time', ...AXIS, splitLine: { show: false }, axisLabel: { ...AXIS.axisLabel, formatter: '{HH}:{mm}' } },
       yAxis: { type: 'value', min: 0, max: 1, ...AXIS },
@@ -48,9 +76,21 @@ function ScoreTimeline({ assets, history }) {
   return <EChart option={option} height={280} notMerge />
 }
 
-// asset x hour heatmap: past 23 h are sample values, the current hour is the live max score
-function Heatmap({ assets, history, onPick }) {
+// asset x hour heatmap. From GET /api/anomalies/heatmap when the backend has it;
+// otherwise past 23 h are sample values and the current hour is the live max score.
+function Heatmap({ assets, history, onPick, api }) {
   const option = useMemo(() => {
+    if (api) {
+      const labels = api.hours.map((h) => new Date(h).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+      return {
+        grid: { left: 56, right: 16, top: 8, bottom: 56 },
+        tooltip: { ...TOOLTIP, trigger: 'item', formatter: (p) => `${api.assets[p.value[1]]} · ${labels[p.value[0]]}<br/>max score <b>${p.value[2]}</b>` },
+        xAxis: { type: 'category', data: labels, ...AXIS, axisLabel: { ...AXIS.axisLabel, interval: 2 } },
+        yAxis: { type: 'category', data: api.assets, ...AXIS },
+        visualMap: HEAT_SCALE,
+        series: [{ type: 'heatmap', data: api.cells, itemStyle: { borderColor: '#070B14', borderWidth: 2, borderRadius: 3 } }],
+      }
+    }
     const now = new Date()
     const hours = Array.from({ length: 24 }, (_, i) => {
       const d = new Date(now.getTime() - (23 - i) * 3600_000)
@@ -70,21 +110,20 @@ function Heatmap({ assets, history, onPick }) {
       tooltip: { ...TOOLTIP, trigger: 'item', formatter: (p) => `${assets[p.value[1]].id} · ${hours[p.value[0]]}<br/>score <b>${p.value[2]}</b>` },
       xAxis: { type: 'category', data: hours, ...AXIS, axisLabel: { ...AXIS.axisLabel, interval: 2 }, splitArea: { show: false } },
       yAxis: { type: 'category', data: assets.map((a) => a.id), ...AXIS },
-      visualMap: {
-        min: 0, max: 1, orient: 'horizontal', left: 'center', bottom: 0, itemHeight: 160, itemWidth: 10, textStyle: { color: '#64748B', fontSize: 10 },
-        inRange: { color: ['#0B1A2B', '#0E7490', '#22D3EE', '#F59E0B', '#F97316', '#EF4444'] }, calculable: false,
-      },
+      visualMap: HEAT_SCALE,
       series: [{ type: 'heatmap', data, itemStyle: { borderColor: '#070B14', borderWidth: 2, borderRadius: 3 }, emphasis: { itemStyle: { borderColor: '#fff' } } }],
     }
-  }, [assets, history])
-  return <EChart option={option} height={330} onClick={(p) => onPick(assets[p.value[1]].id)} />
+  }, [assets, history, api])
+  const ids = api?.assets ?? assets.map((a) => a.id)
+  return <EChart option={option} height={330} notMerge onClick={(p) => onPick(ids[p.value[1]])} />
 }
 
 export default function AnomalyCenter() {
   const assets = useLive((s) => s.assets)
   const history = useLive((s) => s.history)
   const openAsset = useUi((s) => s.openAsset)
-  const { data, source } = useAnomalies()
+  const { data, source, simulatedOverlay } = useAnomalies()
+  const heat = useAnomalyHeatmap(24)
   const [severity, setSeverity] = useState('')
   const [asset, setAsset] = useState('')
   const [type, setType] = useState('')
@@ -103,7 +142,8 @@ export default function AnomalyCenter() {
   return (
     <Stagger>
       <Item>
-        <PageHeader title="Anomaly Center" subtitle="Anomaly score per asset (0 = normal, 1 = far outside normal). Scores above 0.55 are flagged.">
+        <PageHeader title="Anomaly Center" subtitle="Anomaly score per asset (0 = normal, 1 = far outside normal). Flagged from 0.60: low 0.6, medium 0.7, high 0.8, critical 0.9 or any hard limit crossed.">
+          {simulatedOverlay && <span className="rounded bg-critical/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-[#FCA5A5]">+ simulated fault</span>}
           <SourceBadge source={source} />
         </PageHeader>
       </Item>
@@ -117,8 +157,12 @@ export default function AnomalyCenter() {
         </Item>
         <Item>
           <Card>
-            <CardHeader title="Asset × hour heatmap" subtitle="Last 24 h · newest hour is live, earlier hours are sample values" right={<SourceBadge source="sample" />} />
-            <div className="px-2 pb-2"><Heatmap assets={assets} history={history} onPick={openAsset} /></div>
+            <CardHeader
+              title="Asset × hour heatmap"
+              subtitle={heat.data ? `Max score per hour · last 24 h of data (until ${new Date(heat.data.data_until).toLocaleString()})` : 'Last 24 h · newest hour is live, earlier hours are sample values'}
+              right={<SourceBadge source={heat.source} />}
+            />
+            <div className="px-2 pb-2"><Heatmap assets={assets} history={history} onPick={openAsset} api={heat.data} /></div>
           </Card>
         </Item>
       </div>
@@ -161,10 +205,13 @@ export default function AnomalyCenter() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((a) => (
-                    <tr key={`${a.asset_id}-${a.type}`} className="border-t border-white/[0.04] hover:bg-white/[0.02]">
+                  {rows.map((a, i) => (
+                    <tr key={`${a.asset_id}-${a.type}-${a.detected_at ?? i}-${i}`} className="border-t border-white/[0.04] hover:bg-white/[0.02]">
                       <td className="px-5 py-3"><button onClick={() => openAsset(a.asset_id)} className="font-mono text-xs text-cyan hover:underline">{a.asset_id}</button></td>
-                      <td className="px-3 py-3 text-slate-200">{TYPE_LABEL[a.type] ?? a.type}</td>
+                      <td className="px-3 py-3 text-slate-200">
+                        {TYPE_LABEL[a.type] ?? a.type}
+                        {a.source === 'stored' && <span className="ml-1.5 text-[10px] text-slate-500">history</span>}
+                      </td>
                       <td className="px-3 py-3"><StatusBadge status={a.severity} /></td>
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2">
@@ -178,7 +225,7 @@ export default function AnomalyCenter() {
                         {Object.entries(a.features ?? {}).slice(0, 4).map(([k, v]) => `${k}=${v}`).join(' · ')}
                       </td>
                       <td className="px-5 py-3 text-right">
-                        <button onClick={() => explain(a)} className="inline-flex items-center gap-1.5 rounded-lg border border-cyan/30 bg-cyan/10 px-2.5 py-1 text-xs text-cyan hover:bg-cyan/20">
+                        <button onClick={() => explain(a)} className="btn btn-accent btn-sm">
                           <Sparkles size={12} /> Explain with AI
                         </button>
                       </td>

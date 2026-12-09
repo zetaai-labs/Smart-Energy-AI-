@@ -70,7 +70,7 @@ function WhyBars({ reasons }) {
       {reasons.map((r) => (
         <div key={r.feature ?? r.text}>
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-300">{METRICS[r.feature]?.label ?? r.feature ?? 'Overall'}</span>
+            <span className="text-slate-300">{METRICS[r.feature]?.label ?? (r.feature ? r.feature.replaceAll('_', ' ') : 'Overall')}</span>
             <span className="font-mono" style={{ color: r.impact > 0 ? '#F87171' : '#34D399' }}>{r.impact > 0 ? '+' : ''}{r.impact.toFixed(3)}</span>
           </div>
           <div className="relative mt-1 h-2 rounded-full bg-white/5">
@@ -119,8 +119,8 @@ function Schedule({ predictions, onPick }) {
                 <div className="relative h-7 flex-1 rounded-md bg-white/[0.03]">
                   {days.slice(1, 7).map((_, i) => <span key={i} className="absolute top-0 h-full w-px bg-white/[0.05]" style={{ left: `${((i + 1) / 7) * 100}%` }} />)}
                   <div
-                    className="absolute top-1 flex h-5 items-center overflow-hidden rounded px-2 text-[10px] font-medium text-white"
-                    style={{ left: pct(start), width: `max(calc(${pct(end)} - ${pct(start)}), 70px)`, background: `${color}40`, border: `1px solid ${color}` }}
+                    className="absolute top-1 flex h-5 items-center overflow-hidden whitespace-nowrap rounded px-2 text-[10px] font-medium text-white"
+                    style={{ left: pct(start), width: `max(calc(${pct(end)} - ${pct(start)}), 96px)`, background: `${color}40`, border: `1px solid ${color}` }}
                   >
                     {r ? 'Routine check' : p.recommendation.priority}
                   </div>
@@ -134,8 +134,29 @@ function Schedule({ predictions, onPick }) {
   )
 }
 
+function MachineCard({ p, name, active, onClick }) {
+  const color = statusColor(p.risk === 'low' ? 'ok' : p.risk)
+  return (
+    <button
+      onClick={onClick}
+      className={`glass flex items-center gap-3 rounded-2xl p-3 text-left transition hover:bg-white/[0.07] ${active ? 'ring-1 ring-cyan/60' : ''}`}
+      style={p.risk === 'critical' || p.risk === 'high' ? { boxShadow: `0 0 0 1px ${color}66, 0 0 22px ${color}33` } : undefined}
+    >
+      <Ring value={Math.min(p.rul_hours, MAX_RUL)} max={MAX_RUL} size={64} stroke={6} color={color}>
+        <span className="font-mono text-[11px] text-white">{p.rul_capped ? '30d+' : fmtHours(p.rul_hours)}</span>
+      </Ring>
+      <div className="min-w-0">
+        <p className="font-mono text-xs text-cyan">{p.asset_id}</p>
+        <p className="truncate text-xs text-slate-400">{name}</p>
+        <p className="mt-0.5 font-mono text-lg font-semibold" style={{ color }}>{Math.round(p.failure_prob * 100)}%</p>
+        <p className="text-[10px] uppercase tracking-wider text-slate-500">{p.risk} risk · 24 h</p>
+      </div>
+    </button>
+  )
+}
+
 export default function Maintenance() {
-  const { data, source } = useMaintenance()
+  const { data, source, simulatedOverlay } = useMaintenance()
   const assets = useLive((s) => s.assets)
   const predictions = useMemo(
     () => [...(data.predictions ?? [])].sort((a, b) => RISK_ORDER[a.risk] - RISK_ORDER[b.risk] || b.failure_prob - a.failure_prob),
@@ -153,23 +174,15 @@ export default function Maintenance() {
     <Stagger>
       <Item>
         <PageHeader title="Predictive Maintenance" subtitle="Failure risk in the next 24 h, remaining useful life (RUL), and why the model thinks so.">
+          {simulatedOverlay && <span className="rounded bg-critical/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-[#FCA5A5]">+ simulated fault</span>}
+          {data.model_version && source === 'api' && <span className="text-[11px] text-slate-500">model {data.model_version}</span>}
           <SourceBadge source={source} />
         </PageHeader>
       </Item>
 
-      <Item className="mb-4 flex gap-2 overflow-x-auto pb-1">
+      <Item className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         {predictions.map((x) => (
-          <button
-            key={x.asset_id}
-            onClick={() => setPicked(x.asset_id)}
-            className={`glass flex shrink-0 items-center gap-3 rounded-xl px-3 py-2 text-left transition ${x.asset_id === p.asset_id ? 'ring-1 ring-cyan/50' : 'hover:bg-white/[0.07]'}`}
-          >
-            <span className="h-8 w-1 rounded-full" style={{ background: statusColor(x.risk === 'low' ? 'ok' : x.risk) }} />
-            <span>
-              <span className="block font-mono text-xs text-cyan">{x.asset_id}</span>
-              <span className="block font-mono text-sm text-white">{Math.round(x.failure_prob * 100)}%</span>
-            </span>
-          </button>
+          <MachineCard key={x.asset_id} p={x} name={assets.find((a) => a.id === x.asset_id)?.name} active={x.asset_id === p.asset_id} onClick={() => setPicked(x.asset_id)} />
         ))}
       </Item>
 
@@ -199,7 +212,7 @@ export default function Maintenance() {
             <div className="px-5 pb-4">
               <button
                 onClick={() => openCopilot({ question: `Why is ${p.asset_id} at ${Math.round(p.failure_prob * 100)}% failure risk and what maintenance should we plan?`, assetId: p.asset_id })}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan/30 bg-cyan/10 px-3 py-1.5 text-xs text-cyan hover:bg-cyan/20"
+                className="btn btn-accent btn-sm"
               >
                 <Bot size={13} /> Ask Copilot
               </button>

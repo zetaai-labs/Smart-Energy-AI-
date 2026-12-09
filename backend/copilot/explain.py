@@ -98,35 +98,45 @@ def _fallback(alert: dict, hits, reason: str) -> dict:
 
 
 def explain_alert(alert_id: int, use_cache: bool = True) -> dict:
-    from copilot.agent import _short_reason
-    from copilot.llm import get_llm
-
     alert = _load_alert(alert_id)
     key = (alert_id, alert["status"])
     if use_cache:
         with _lock:
             if key in _cache:
                 return {**_cache[key], "cached": True}
-
-    query = f"{alert['title']} {alert['type'].replace('_', ' ')} {alert['message']} on {alert['asset_id']}"
-    hits = rag.retrieve(query) or rag.retrieve(query, alert["asset_id"])
-    readings = tools.latest_readings(alert["asset_id"])["assets"]
-    context = "\n\n".join(f"[{i}] {h.text}" for i, h in enumerate(hits, 1)) or "(no matching SOP)"
-
-    try:
-        llm = get_llm().with_structured_output(Explanation)
-        result: Explanation = llm.invoke(EXPLAIN_PROMPT.format(
-            alert=alert, asset_id=alert["asset_id"],
-            readings=readings[0]["readings"] if readings else "none", context=context,
-        ))
-        body = {"cause": result.cause, "risk": result.risk, "steps": result.steps[:3], "degraded": False}
-    except Exception as exc:
-        logger.warning("explain-alert %s: LLM failed, using fallback: %s", alert_id, exc)
-        body = _fallback(alert, hits, _short_reason(exc))
-
-    response = {"alert_id": alert_id, "asset_id": alert["asset_id"], "severity": alert["severity"],
-                **body, "sources": [asdict(s) for s in rag._sources(hits)], "cached": False}
-    if not body["degraded"]:  # never cache a fallback: retry Gemini next time
+    response = explain_payload(alert)
+    if not response["degraded"]:  # never cache a fallback: retry Gemini next time
         with _lock:
             _cache[key] = response
     return response
+
+
+def explain_payload(alert: dict, readings: dict | None = None) -> dict:
+    """Cause, risk and 3 steps for an alert given as data. `readings` overrides the
+    database values (alerts raised by a browser-simulated Demo Mode fault)."""
+    from copilot.agent import _short_reason
+    from copilot.llm import call_with_fallback
+
+    query = f"{alert['title']} {alert['type'].replace('_', ' ')} {alert['message']} on {alert['asset_id']}"
+    hits = rag.retrieve(query) or rag.retrieve(query, alert["asset_id"])
+    if readings is None:
+        try:
+            found = tools.latest_readings(alert["asset_id"])["assets"]
+            readings = found[0]["readings"] if found else None
+        except Exception:  # DB down: explain from the alert text alone
+            readings = None
+    context = "\n\n".join(f"[{i}] {h.text}" for i, h in enumerate(hits, 1)) or "(no matching SOP)"
+
+    try:
+        prompt = EXPLAIN_PROMPT.format(
+            alert=alert, asset_id=alert["asset_id"], readings=readings or "none", context=context,
+        )
+        result: Explanation = call_with_fallback(
+            lambda model: model.with_structured_output(Explanation).invoke(prompt))
+        body = {"cause": result.cause, "risk": result.risk, "steps": result.steps[:3], "degraded": False}
+    except Exception as exc:
+        logger.warning("explain-alert %s: LLM failed, using fallback: %s", alert.get("id"), exc)
+        body = _fallback(alert, hits, _short_reason(exc))
+
+    return {"alert_id": alert.get("id"), "asset_id": alert["asset_id"], "severity": alert["severity"],
+            **body, "sources": [asdict(s) for s in rag._sources(hits)], "cached": False}

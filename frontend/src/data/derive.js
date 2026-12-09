@@ -57,13 +57,18 @@ export function plantHealth(assets, latest) {
 
 const TYPE_BY_METRIC = { temperature: 'overheating', pressure: 'pressure_anomaly', flow_rate: 'flow_anomaly', vibration: 'high_vibration', power_kw: 'energy_spike' }
 
+// Plan bands on the 0-100 scale: 60-70 low, 70-80 medium, 80-90 high, 90+ critical
+// (same as backend/app/services/plant.py)
 function severityFromScore(score) {
-  if (score >= 0.85) return 'critical'
-  if (score >= 0.7) return 'high'
-  if (score >= 0.55) return 'medium'
-  if (score >= 0.4) return 'low'
+  if (score >= 0.9) return 'critical'
+  if (score >= 0.8) return 'high'
+  if (score >= 0.7) return 'medium'
+  if (score >= 0.6) return 'low'
   return null
 }
+
+// 5 % missing flow -> 0.75 (medium), 8 % -> 0.90 (critical)
+const leakScore = (loss) => (loss > 0.02 ? Math.min(0.99, 0.5 + loss * 5) : 0)
 
 export function anomalyScore(asset, reading) {
   if (!reading) return { score: 0, type: null, features: {} }
@@ -75,13 +80,14 @@ export function anomalyScore(asset, reading) {
     if (d > top.score) top = { score: d, metric: m }
   }
   let type = top.metric ? TYPE_BY_METRIC[top.metric] : null
-  let score = Math.min(0.99, 0.12 + top.score * 0.8)
+  // 0.30 at baseline, ~0.6 at the warning limit, 0.92 at the critical (hard) limit
+  let score = Math.min(0.99, 0.3 + top.score * 0.62)
   if (asset.asset_type === 'pipeline' && reading.inlet_flow) {
     const loss = (reading.inlet_flow - reading.outlet_flow) / reading.inlet_flow
     features.flow_loss_pct = +(loss * 100).toFixed(2)
-    const leakScore = Math.min(0.99, 0.12 + Math.max(0, loss - 0.005) * 8)
-    if (leakScore > score) {
-      score = leakScore
+    const leak = leakScore(loss)
+    if (leak > score) {
+      score = leak
       type = 'leak'
     }
   }
@@ -101,7 +107,7 @@ export function deriveAnomalies(assets, latest, history, { detectStuck }) {
     if (!r) continue
     let { score, type, features } = anomalyScore(a, r)
     if (detectStuck && isFlat(history[a.id], 'temperature')) {
-      score = Math.max(score, 0.74)
+      score = Math.max(score, 0.82) // stuck sensor = High
       type = 'stuck_sensor'
       features = { ...features, temperature_std_16s: 0 }
     }

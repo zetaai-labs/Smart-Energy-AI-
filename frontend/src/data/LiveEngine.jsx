@@ -3,7 +3,7 @@ import { API_URL, getJSON, USE_MOCKS } from '../lib/api'
 import { useLive } from '../store/live'
 import { applyFault, simulateReading } from './simulator'
 
-const TICK_MS = 2000
+const TICK_MS = 1000 // simulator: one reading per second (plan: charts move every second)
 const HEALTH_MS = 10_000
 
 function wsUrl() {
@@ -64,7 +64,7 @@ function useSimulator(active) {
     }
     // pre-fill two minutes so charts are not empty on first paint
     const now = Date.now()
-    for (let i = 60; i > 0; i--) tick(now - i * TICK_MS)
+    for (let i = 120; i > 0; i--) tick(now - i * TICK_MS)
     const id = setInterval(() => tick(Date.now()), TICK_MS)
     return () => clearInterval(id)
   }, [active])

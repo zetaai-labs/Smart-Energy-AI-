@@ -120,7 +120,7 @@ export default function CopilotPanel() {
       {!open && (
         <button
           onClick={() => setOpen(true)}
-          className="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-full bg-gradient-to-r from-[#22D3EE] to-[#3B82F6] px-5 py-3 text-sm font-semibold text-[#070B14] shadow-[0_0_30px_rgba(34,211,238,0.35)] transition hover:scale-105"
+          className="btn btn-primary btn-lg fixed bottom-6 right-6 z-40 px-5 py-3 text-sm"
         >
           <SparkIcon /> Ask Copilot
         </button>
@@ -146,11 +146,11 @@ export default function CopilotPanel() {
             <p className="text-xs text-slate-400">Live plant data + SOPs · Gemini</p>
           </div>
           {messages.length > 0 && (
-            <button onClick={clear} className="rounded-md px-2 py-1 text-xs text-slate-400 hover:bg-white/5 hover:text-white">
+            <button onClick={clear} className="btn btn-secondary btn-sm">
               New chat
             </button>
           )}
-          <button onClick={() => setOpen(false)} aria-label="Close" className="rounded-md p-1.5 text-slate-400 hover:bg-white/5 hover:text-white">
+          <button onClick={() => setOpen(false)} aria-label="Close" className="btn-icon">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
             </svg>
@@ -169,7 +169,7 @@ export default function CopilotPanel() {
                   <button
                     key={s}
                     onClick={() => send(s, assetId)}
-                    className="block w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-left text-sm text-slate-200 transition hover:border-[#22D3EE]/50 hover:bg-[#22D3EE]/5"
+                    className="block w-full rounded-xl border border-white/15 bg-[#162033] px-3 py-2.5 text-left text-sm text-slate-200 transition hover:border-cyan/60 hover:bg-cyan/10 hover:text-white"
                   >
                     {s}
                   </button>
@@ -215,14 +215,14 @@ export default function CopilotPanel() {
               className="max-h-32 flex-1 resize-none bg-transparent px-1 py-1.5 text-sm text-white placeholder:text-slate-500 focus:outline-none"
             />
             {busy ? (
-              <button type="button" onClick={stop} className="rounded-lg bg-white/10 px-3 py-1.5 text-sm text-white hover:bg-white/20">
+              <button type="button" onClick={stop} className="btn btn-secondary">
                 Stop
               </button>
             ) : (
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="rounded-lg bg-[#22D3EE] px-3 py-1.5 text-sm font-semibold text-[#070B14] transition disabled:opacity-30"
+                className="btn btn-primary"
               >
                 Send
               </button>

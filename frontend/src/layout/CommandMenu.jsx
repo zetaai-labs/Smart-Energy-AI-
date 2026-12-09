@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Command } from 'cmdk'
 import { Bot, FlaskConical, RotateCcw, Tv } from 'lucide-react'
@@ -20,6 +20,7 @@ export default function CommandMenu() {
   const openAsset = useUi((s) => s.openAsset)
   const assets = useLive((s) => s.assets)
   const navigate = useNavigate()
+  const [search, setSearch] = useState('')
 
   useEffect(() => {
     const onKey = (e) => {
@@ -40,17 +41,32 @@ export default function CommandMenu() {
   return (
     <Command.Dialog
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(v) => {
+        setOpen(v)
+        if (!v) setSearch('')
+      }}
       label="Command menu"
       overlayClassName="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm"
       contentClassName="fixed left-1/2 top-[14vh] z-[71] w-[min(94vw,580px)] -translate-x-1/2 overflow-hidden rounded-2xl border border-white/10 bg-[#0B1120]/95 shadow-2xl backdrop-blur-xl"
     >
       <Command.Input
-        placeholder="Go to a page, find an asset, inject a fault…"
+        value={search}
+        onValueChange={setSearch}
+        placeholder="Go to a page, find an asset, inject a fault, or ask the Copilot…"
         className="w-full border-b border-white/[0.08] bg-transparent px-4 py-3.5 text-sm text-white outline-none placeholder:text-slate-500"
       />
       <Command.List className="max-h-[56vh] overflow-y-auto p-2">
         <Command.Empty className="px-3 py-6 text-center text-sm text-slate-500">No results.</Command.Empty>
+        {search.trim().length > 2 && (
+          <Command.Item
+            forceMount
+            value={`ask copilot ${search}`}
+            onSelect={run(() => openCopilot({ question: search.trim() }))}
+            className={itemClass}
+          >
+            <Bot size={15} className="text-cyan" /> Ask Copilot: <span className="truncate text-white">“{search.trim()}”</span>
+          </Command.Item>
+        )}
         <Command.Group heading="Pages" className="text-[11px] text-slate-500 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5">
           {NAV.map(({ to, label, icon: Icon }) => (
             <Command.Item key={to} value={`page ${label}`} onSelect={run(() => navigate(to))} className={itemClass}>

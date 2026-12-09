@@ -4,7 +4,7 @@ import EChart from '../components/EChart'
 import { Card, CardHeader, Item, PageHeader, Select, SourceBadge, Stagger } from '../components/ui'
 import { METRICS, METRIC_KEYS } from '../data/assets'
 import { correlation, healthScore, TARIFF_INR_PER_KWH } from '../data/derive'
-import { useEnergyInsights, useKpis, useTrends } from '../data/queries'
+import { useEnergyInsights, useHistoryCompare, useKpis, useTrends } from '../data/queries'
 import { AXIS, GRID, LEGEND, TOOLTIP } from '../lib/chartTheme'
 import { exportReport } from '../lib/exportReport'
 import { fmtInr, fmtNum } from '../lib/format'
@@ -70,22 +70,32 @@ export default function Analytics() {
   const asset = assets.find((a) => a.id === assetId)
   const metrics = METRIC_KEYS.filter((m) => asset?.baseline?.[m] != null)
   const points = trends.points ?? []
-  const thisWeek = points.slice(-7)
-  const lastWeek = points.slice(-14, -7)
+  // period A = recent days, period B = the same number of days before (max 7 each)
+  const span = Math.max(1, Math.min(7, Math.floor(points.length / 2)))
+  const thisWeek = points.slice(-span)
+  const lastWeek = points.slice(-2 * span, -span)
+
+  const [draft, setDraft] = useState({ a_start: '', a_end: '', b_start: '', b_end: '' })
+  const [periods, setPeriods] = useState(null)
+  const { data: cmp } = useHistoryCompare(periods)
+  const A = cmp?.period_a ?? { energy_kwh: sum(thisWeek, 'energy_kwh'), throughput_m3: sum(thisWeek, 'throughput_m3'), alerts: sum(thisWeek, 'alerts'), downtime_h: sum(thisWeek, 'downtime_h'), days: thisWeek.length }
+  const B = cmp?.period_b ?? { energy_kwh: sum(lastWeek, 'energy_kwh'), throughput_m3: sum(lastWeek, 'throughput_m3'), alerts: sum(lastWeek, 'alerts'), downtime_h: sum(lastWeek, 'downtime_h'), days: lastWeek.length }
+  const periodLabel = (p) => (p.start ? `${new Date(p.start).toLocaleDateString([], { day: 'numeric', month: 'short' })} – ${new Date(p.end).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : `${p.days} days`)
 
   const compare = [
-    ['Energy', sum(thisWeek, 'energy_kwh'), sum(lastWeek, 'energy_kwh'), 'kWh', true],
-    ['Throughput', sum(thisWeek, 'throughput_m3'), sum(lastWeek, 'throughput_m3'), 'm³', false],
-    ['Alerts', sum(thisWeek, 'alerts'), sum(lastWeek, 'alerts'), '', true],
-    ['Downtime', sum(thisWeek, 'downtime_h'), sum(lastWeek, 'downtime_h'), 'h', true],
+    ['Energy', A.energy_kwh, B.energy_kwh, 'kWh', true],
+    ['Throughput', A.throughput_m3, B.throughput_m3, 'm³', false],
+    ['Alerts', A.alerts, B.alerts, '', true],
+    ['Downtime', A.downtime_h, B.downtime_h, 'h', true],
   ]
-  const intensityNow = sum(thisWeek, 'energy_kwh') / (sum(thisWeek, 'throughput_m3') || 1)
-  const intensityPrev = sum(lastWeek, 'energy_kwh') / (sum(lastWeek, 'throughput_m3') || 1)
+  const intensityNow = A.energy_kwh / (A.throughput_m3 || 1)
+  const intensityPrev = B.energy_kwh / (B.throughput_m3 || 1)
 
   const autoInsights = (() => {
     const out = []
-    const e = change(sum(thisWeek, 'energy_kwh'), sum(lastWeek, 'energy_kwh'))
-    out.push(`Energy use is ${e >= 0 ? 'up' : 'down'} ${Math.abs(e).toFixed(1)}% week over week (${fmtNum(sum(thisWeek, 'energy_kwh') / 1000, 1)} MWh this week).`)
+    const e = change(A.energy_kwh, B.energy_kwh)
+    out.push(`Energy use is ${e >= 0 ? 'up' : 'down'} ${Math.abs(e).toFixed(1)}% vs the previous period (${fmtNum(A.energy_kwh / 1000, 1)} MWh in ${periodLabel(A)}).`)
+    if (cmp?.savings?.inr) out.push(`${cmp.savings.inr > 0 ? 'Better' : 'Worse'} energy intensity is worth ${fmtInr(Math.abs(cmp.savings.inr))} over the recent period.`)
     const ic = change(intensityNow, intensityPrev)
     out.push(`Energy intensity ${ic <= 0 ? 'improved' : 'worsened'} by ${Math.abs(ic).toFixed(1)}%: ${intensityNow.toFixed(3)} kWh per m³ moved.`)
     if (insights.top_consumers?.[0]) out.push(`${insights.top_consumers[0].asset_id} is the biggest consumer right now at ${fmtNum(insights.top_consumers[0].power_kw)} kW.`)
@@ -128,29 +138,57 @@ ${alerts.filter((a) => a.status !== 'resolved').map((a) => `<tr><td>${a.asset_id
       <Item>
         <PageHeader title="Analytics & Reports" subtitle="Trends, week-over-week comparison, correlations and auto-generated insights. Export as CSV or PDF.">
           <SourceBadge source={source} />
-          <button onClick={() => exportReport('csv', { rows: exportRows() })} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-sm text-slate-200 hover:bg-white/5">
+          <button onClick={() => exportReport('csv', { rows: exportRows() })} className="btn btn-secondary">
             <Download size={14} /> CSV
           </button>
-          <button onClick={() => exportReport('pdf', { html: pdfHtml() })} className="inline-flex items-center gap-1.5 rounded-lg bg-cyan px-3 py-1.5 text-sm font-semibold text-[#070B14]">
+          <button onClick={() => exportReport('pdf', { html: pdfHtml() })} className="btn btn-primary">
             <FileText size={14} /> PDF report
           </button>
         </PageHeader>
       </Item>
 
+      <Item className="mb-4">
+        <Card className="flex flex-wrap items-end gap-3 p-4 text-xs text-slate-400">
+          <span className="w-full text-sm font-semibold text-white md:w-auto md:pr-2">Compare two periods</span>
+          {[['a_start', 'A from'], ['a_end', 'A to'], ['b_start', 'B from'], ['b_end', 'B to']].map(([k, l]) => (
+            <label key={k} className="flex flex-col gap-1">
+              {l}
+              <input
+                type="date" value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })}
+                className="field font-mono"
+              />
+            </label>
+          ))}
+          <button
+            disabled={!Object.values(draft).every(Boolean)}
+            onClick={() => setPeriods({
+              a_start: `${draft.a_start}T00:00:00Z`, a_end: `${draft.a_end}T23:59:59Z`,
+              b_start: `${draft.b_start}T00:00:00Z`, b_end: `${draft.b_end}T23:59:59Z`,
+            })}
+            className="btn btn-primary"
+          >
+            Compare
+          </button>
+          {periods && <button onClick={() => setPeriods(null)} className="btn btn-secondary">Default</button>}
+          <span className="ml-auto text-[11px]">{cmp ? 'From /api/analytics/history-compare' : 'Custom periods need the backend; showing the trend split'}</span>
+        </Card>
+      </Item>
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {compare.map(([label, a, b, unit, lowerIsBetter]) => {
           const c = change(a, b)
-          const good = lowerIsBetter ? c <= 0 : c >= 0
-          const Icon = c >= 0 ? TrendingUp : TrendingDown
+          const fromZero = !b && a > 0 // nothing in the earlier period: a % change is meaningless
+          const good = fromZero ? !lowerIsBetter : lowerIsBetter ? c <= 0 : c >= 0
+          const Icon = c >= 0 || fromZero ? TrendingUp : TrendingDown
           return (
             <Item key={label}>
               <Card className="h-full p-4">
-                <p className="text-xs text-slate-400">{label} · this week</p>
+                <p className="text-xs text-slate-400">{label} · {periodLabel(A)}</p>
                 <p className="mt-1 font-mono text-2xl font-semibold text-white">{fmtNum(a, unit === 'h' ? 1 : 0)} <span className="text-xs text-slate-500">{unit}</span></p>
                 <p className="mt-1 flex items-center gap-1 text-xs" style={{ color: good ? '#34D399' : '#F87171' }}>
-                  <Icon size={13} /> {c >= 0 ? '+' : ''}{c.toFixed(1)}% vs last week
+                  <Icon size={13} /> {fromZero ? `new (none in the previous period)` : `${c >= 0 ? '+' : ''}${c.toFixed(1)}% vs previous period`}
                 </p>
-                <p className="text-[11px] text-slate-500">last week {fmtNum(b, unit === 'h' ? 1 : 0)} {unit}</p>
+                <p className="text-[11px] text-slate-500">{periodLabel(B)}: {fmtNum(b, unit === 'h' ? 1 : 0)} {unit}</p>
               </Card>
             </Item>
           )
@@ -160,7 +198,7 @@ ${alerts.filter((a) => a.status !== 'resolved').map((a) => `<tr><td>${a.asset_id
       <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_380px]">
         <Item>
           <Card>
-            <CardHeader title="14-day trends" subtitle="Daily energy, throughput and alert count" icon={ChartColumn} />
+            <CardHeader title={`${points.length}-day trends`} subtitle="Daily energy, throughput and alert count" icon={ChartColumn} />
             <div className="px-2 pb-2"><TrendsChart points={points} /></div>
           </Card>
         </Item>
@@ -195,7 +233,7 @@ ${alerts.filter((a) => a.status !== 'resolved').map((a) => `<tr><td>${a.asset_id
         </Item>
         <Item>
           <Card>
-            <CardHeader title="Period comparison" subtitle="This week vs last week, per day" />
+            <CardHeader title="Day by day" subtitle={`Recent ${thisWeek.length} days vs the ${lastWeek.length} days before`} />
             <div className="px-2 pb-2">
               <EChart
                 height={300}
@@ -206,8 +244,8 @@ ${alerts.filter((a) => a.status !== 'resolved').map((a) => `<tr><td>${a.asset_id
                   xAxis: { type: 'category', data: thisWeek.map((p) => new Date(p.date).toLocaleDateString([], { weekday: 'short' })), ...AXIS },
                   yAxis: { type: 'value', scale: true, ...AXIS },
                   series: [
-                    { type: 'bar', name: 'Last week', data: lastWeek.map((p) => +(p.energy_kwh / 1000).toFixed(1)), itemStyle: { color: 'rgba(148,163,184,0.35)', borderRadius: [3, 3, 0, 0] } },
-                    { type: 'bar', name: 'This week', data: thisWeek.map((p) => +(p.energy_kwh / 1000).toFixed(1)), itemStyle: { color: '#22D3EE', borderRadius: [3, 3, 0, 0] } },
+                    { type: 'bar', name: 'Earlier', data: lastWeek.map((p) => +(p.energy_kwh / 1000).toFixed(1)), itemStyle: { color: 'rgba(148,163,184,0.35)', borderRadius: [3, 3, 0, 0] } },
+                    { type: 'bar', name: 'Recent', data: thisWeek.map((p) => +(p.energy_kwh / 1000).toFixed(1)), itemStyle: { color: '#22D3EE', borderRadius: [3, 3, 0, 0] } },
                   ],
                 }}
               />

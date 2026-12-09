@@ -53,10 +53,25 @@ Endpoints from `docs/api.md` that the backend does not have yet are tried first 
 fail, replaced by **contract-shaped sample data** computed from the live readings
 (`src/data/derive.js`). Cards using it show a **Sample data** badge; with a real endpoint they show **Live API**.
 
-| Endpoint | Status today |
-|---|---|
-| `/api/assets`, `/ws/live`, `/api/alerts` (+ ack / resolve), `/api/demo/*`, `/api/auth/login`, `/api/copilot/*` | real |
-| `/api/anomalies`, `/api/pipeline/status`, `/api/maintenance/predictions`, `/api/forecast/energy`, `/api/analytics/*`, `/api/reports/export` | sample fallback until the owners ship them |
+All contract endpoints now exist in the backend (`docs/api.md`, "Implementation status").
+The sample fallback is used only when the backend is offline, in mock mode, or when a
+model is not trained yet (maintenance / forecast answer 503).
+
+Faults simulated in the browser are overlaid on the API data for the faulted assets, and the
+Copilot receives what the screen shows as `live_context`, so its answers match the dashboard.
+If the backend's newest reading is more than 2 minutes old (no live sensor loop on the server),
+a banner says so and offers the simulator.
+
+**Copilot:** it stays on the real backend (Gemini + SOP knowledge base) whenever the backend
+is reachable, also in Simulator mode. Gemini "high demand" (503) / quota errors fall back
+to `GEMINI_FALLBACK_MODELS` (default `gemini-2.5-flash-lite,gemini-2.5-flash`).
+
+## Styling
+
+Design tokens and the component classes `btn` (`btn-primary`, `btn-secondary`, `btn-accent`,
+`btn-danger`, `btn-sm`, `btn-lg`), `btn-icon`, `field` and `chip` are in `src/index.css`.
+If the UI ever shows plain unstyled text, restart `npm run dev` (a server started before
+`npm install` cannot load the stylesheet).
 
 ## Demo Mode faults
 

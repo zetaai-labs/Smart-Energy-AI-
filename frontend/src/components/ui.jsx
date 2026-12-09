@@ -121,7 +121,7 @@ export function ErrorState({ title = 'Something went wrong', message, onRetry })
       <p className="text-sm font-medium text-slate-200">{title}</p>
       {message && <p className="max-w-sm text-xs text-slate-500">{message}</p>}
       {onRetry && (
-        <button onClick={onRetry} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/5">
+        <button onClick={onRetry} className="btn btn-secondary btn-sm mt-2">
           <RefreshCw size={12} /> Retry
         </button>
       )}
@@ -203,7 +203,7 @@ export function Sparkline({ values, color = '#22D3EE', width = 120, height = 32,
 
 export function Segmented({ options, value, onChange, size = 'sm' }) {
   return (
-    <div className="flex rounded-lg bg-black/30 p-0.5">
+    <div className="flex rounded-xl border border-white/10 bg-[#0F172A] p-1">
       {options.map((o) => {
         const id = typeof o === 'string' ? o : o.id
         const label = typeof o === 'string' ? o : o.label
@@ -211,7 +211,7 @@ export function Segmented({ options, value, onChange, size = 'sm' }) {
           <button
             key={id}
             onClick={() => onChange(id)}
-            className={`rounded-md ${size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-sm'} transition ${value === id ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`rounded-lg font-medium ${size === 'sm' ? 'px-3 py-1 text-xs' : 'px-3.5 py-1.5 text-sm'} transition ${value === id ? 'bg-gradient-to-r from-cyan to-blue text-[#04121c] shadow-[0_4px_14px_-4px_rgba(34,211,238,0.6)]' : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'}`}
           >
             {label}
           </button>
@@ -226,7 +226,7 @@ export function Select({ value, onChange, children, className = '' }) {
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={`rounded-lg border border-white/10 bg-[#0B1120] px-3 py-1.5 text-sm text-slate-200 outline-none focus:border-cyan/60 ${className}`}
+      className={`field ${className}`}
     >
       {children}
     </select>

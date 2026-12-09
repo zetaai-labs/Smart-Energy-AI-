@@ -71,12 +71,12 @@ def _messages(question: str, results: list[store.SearchResult]):
 
 
 def answer(question: str, asset_id: str | None = None) -> CopilotAnswer:
-    from copilot.llm import get_llm
+    from copilot.llm import call_with_fallback
 
     results = retrieve(question, asset_id)
     if not results:
         return CopilotAnswer(DONT_KNOW, used_llm=False)
-    reply = get_llm().invoke(_messages(question, results))
+    reply = call_with_fallback(lambda m: m.invoke(_messages(question, results)))
     return CopilotAnswer(reply.text.strip(), _sources(results))
 
 

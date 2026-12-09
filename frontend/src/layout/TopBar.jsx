@@ -62,12 +62,12 @@ export default function TopBar() {
 
       <button
         onClick={() => setCommandOpen(true)}
-        className="hidden items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 md:flex"
+        className="hidden items-center gap-2 rounded-xl border border-white/15 bg-[#0F172A] px-3 py-2 text-xs text-slate-300 transition hover:border-cyan/50 hover:text-white md:flex"
       >
         <Search size={14} /> Search or run a command
         <kbd className="ml-4 rounded border border-white/10 px-1 font-mono text-[10px]">Ctrl K</kbd>
       </button>
-      <button onClick={() => setCommandOpen(true)} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 md:hidden" aria-label="Commands">
+      <button onClick={() => setCommandOpen(true)} className="btn-icon md:hidden" aria-label="Commands">
         <Search size={17} />
       </button>
 
@@ -84,13 +84,13 @@ export default function TopBar() {
           setMuted(!muted)
           setMutedState(!muted)
         }}
-        className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-slate-200"
+        className="btn-icon"
         title={muted ? 'Alarm sound off' : 'Alarm sound on'}
         aria-label="Toggle alarm sound"
       >
         {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
       </button>
-      <button onClick={() => setTvMode(true)} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-slate-200" title="TV / Wall mode" aria-label="TV mode">
+      <button onClick={() => setTvMode(true)} className="btn-icon" title="TV / Wall mode" aria-label="TV mode">
         <Tv size={17} />
       </button>
     </header>

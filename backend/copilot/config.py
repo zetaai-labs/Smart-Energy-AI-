@@ -44,6 +44,8 @@ GEMINI_API_KEY = _env("GEMINI_API_KEY", "")
 # better answers in the demo if the quota allows (python -m copilot.ask --list-models).
 GEMINI_MODEL = _env("GEMINI_MODEL", "gemini-flash-lite-latest")
 GEMINI_TEMPERATURE = float(_env("GEMINI_TEMPERATURE", "0.2"))
+# Tried in order when the main model answers 503 "high demand" / 429 / times out
+GEMINI_FALLBACK_MODELS = [m.strip() for m in _env("GEMINI_FALLBACK_MODELS", "gemini-2.5-flash-lite,gemini-2.5-flash").split(",") if m.strip()]
 
 # Retrieval: chunks sent to the LLM, and the similarity below which the Copilot says
 # "I don't know" without calling Gemini (saves free-tier quota). Measured on Day 2:

@@ -32,7 +32,7 @@ function FaultRow({ type }) {
         <select
           value={target}
           onChange={(e) => setTarget(e.target.value)}
-          className="rounded-md border border-white/10 bg-[#0B1120] px-1.5 py-1 font-mono text-[11px] text-slate-300"
+          className="field px-2 py-1 font-mono text-[11px]"
           aria-label={`${fault.label} target asset`}
         >
           {choices.map((a) => <option key={a.id} value={a.id}>{a.id}</option>)}
@@ -44,7 +44,7 @@ function FaultRow({ type }) {
             await injectFault(type, target)
             setBusy(false)
           }}
-          className="rounded-lg bg-critical/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-critical disabled:opacity-50"
+          className="btn btn-danger btn-sm"
         >
           {busy ? '…' : 'Inject'}
         </button>
@@ -67,11 +67,11 @@ export default function DemoPanel() {
     <>
       <button
         onClick={() => setOpen(!open)}
-        className="fixed bottom-6 left-6 z-40 flex items-center gap-2 rounded-full border border-white/10 bg-[#0B1120]/90 px-4 py-3 text-sm font-semibold text-white shadow-lg backdrop-blur-xl transition hover:border-critical/50 lg:left-[17.5rem]"
+        className="btn btn-danger btn-lg fixed bottom-6 left-6 z-40 px-5 py-3 text-sm lg:left-[17.5rem]"
       >
-        <FlaskConical size={16} className="text-critical" />
+        <FlaskConical size={16} />
         Demo Mode
-        {faultCount > 0 && <span className="h-2 w-2 rounded-full bg-critical blink" />}
+        {faultCount > 0 && <span className="ml-1 rounded-full bg-white/25 px-1.5 font-mono text-[11px]">{faultCount}</span>}
       </button>
       <AnimatePresence>
         {open && (
@@ -109,7 +109,7 @@ export default function DemoPanel() {
             </div>
             <button
               onClick={resetDemo}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 py-2 text-sm text-slate-200 hover:bg-white/5"
+              className="btn btn-secondary mt-3 w-full py-2.5"
             >
               <RotateCcw size={14} /> Reset all to normal
             </button>

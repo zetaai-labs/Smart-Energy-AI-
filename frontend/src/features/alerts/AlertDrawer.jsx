@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { postJSON } from '../../lib/api'
-import { usingMocks } from '../../lib/dataMode'
+import { copilotUsesMocks, readingsOf, usingMocks } from '../../lib/dataMode'
 import { severityOf } from '../../lib/severity'
 import { mockExplain } from '../../mocks/copilot'
 import AnswerText from '../copilot/AnswerText'
@@ -22,9 +22,16 @@ function Explanation({ alert }) {
   const load = async (refresh = false) => {
     setState({ status: 'loading' })
     try {
-      const data = usingMocks()
-        ? await new Promise((r) => setTimeout(() => r(mockExplain(alert)), 700))
-        : await postJSON(`/api/copilot/explain-alert/${alert.id}${refresh ? '?refresh=true' : ''}`)
+      let data
+      if (copilotUsesMocks()) data = await new Promise((r) => setTimeout(() => r(mockExplain(alert)), 700))
+      else if (alert.local || usingMocks()) {
+        // raised in the browser (simulator / Demo Mode): the backend gets the alert and on-screen values
+        data = await postJSON('/api/copilot/explain-alert', {
+          id: alert.id, asset_id: alert.asset_id, severity: alert.severity, status: alert.status,
+          alert_type: alert.alert_type, title: alert.title, message: alert.message,
+          recommended_action: alert.recommended_action, readings: readingsOf(alert.asset_id),
+        })
+      } else data = await postJSON(`/api/copilot/explain-alert/${alert.id}${refresh ? '?refresh=true' : ''}`)
       setState({ status: 'done', data })
     } catch (err) {
       setState({ status: 'error', message: err.message })
@@ -35,7 +42,7 @@ function Explanation({ alert }) {
     return (
       <button
         onClick={() => load()}
-        className="w-full rounded-xl border border-[#22D3EE]/40 bg-[#22D3EE]/10 px-4 py-3 text-sm font-semibold text-[#22D3EE] transition hover:bg-[#22D3EE]/20"
+        className="btn btn-primary w-full py-3"
       >
         ✦ Explain with AI
       </button>
@@ -66,7 +73,7 @@ function Explanation({ alert }) {
     <div className="space-y-4 rounded-xl border border-[#22D3EE]/20 bg-[#22D3EE]/[0.04] p-4 text-sm">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">AI explanation</span>
-        <button onClick={() => load(true)} className="text-xs text-slate-400 hover:text-white">
+        <button onClick={() => load(true)} className="btn btn-secondary btn-sm">
           Regenerate
         </button>
       </div>
@@ -139,7 +146,7 @@ export default function AlertDrawer({ alert, onClose, onAck, onResolve }) {
                   </div>
                   <h3 className="mt-2 text-lg font-semibold text-white">{alert.title}</h3>
                 </div>
-                <button onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-slate-400 hover:bg-white/5 hover:text-white">
+                <button onClick={onClose} aria-label="Close" className="btn-icon">
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                     <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
                   </svg>
@@ -161,7 +168,7 @@ export default function AlertDrawer({ alert, onClose, onAck, onResolve }) {
 
               <button
                 onClick={() => openCopilot({ question: `What happened at ${alert.asset_id} and what should we do?`, assetId: alert.asset_id })}
-                className="w-full rounded-xl border border-white/10 px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5"
+                className="btn btn-secondary w-full py-2.5"
               >
                 Ask Copilot about {alert.asset_id} →
               </button>
@@ -198,7 +205,7 @@ export default function AlertDrawer({ alert, onClose, onAck, onResolve }) {
                 />
                 <div className="flex gap-2">
                   {alert.status === 'open' && (
-                    <button onClick={() => onAck(alert.id)} className="flex-1 rounded-lg bg-white/10 px-4 py-2 text-sm font-medium text-white hover:bg-white/20">
+                    <button onClick={() => onAck(alert.id)} className="btn btn-secondary flex-1 py-2.5">
                       Acknowledge
                     </button>
                   )}
@@ -207,7 +214,7 @@ export default function AlertDrawer({ alert, onClose, onAck, onResolve }) {
                       onResolve(alert.id, note)
                       setNote('')
                     }}
-                    className="flex-1 rounded-lg bg-[#10B981] px-4 py-2 text-sm font-semibold text-[#070B14] hover:bg-[#34D399]"
+                    className="btn flex-1 bg-gradient-to-br from-[#34D399] to-[#059669] py-2.5 text-[#022c1c] shadow-[0_6px_22px_-6px_rgba(16,185,129,0.7)]"
                   >
                     Resolve
                   </button>

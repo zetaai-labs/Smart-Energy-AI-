@@ -27,10 +27,18 @@ class ChatTurn(BaseModel):
     content: str = Field(max_length=4000)
 
 
+class LiveContext(BaseModel):
+    """What the dashboard shows when its data is simulated in the browser."""
+    source: Literal["simulator", "demo_fault"] = "demo_fault"
+    readings: list[dict] = Field(default_factory=list, max_length=12)
+    alerts: list[dict] = Field(default_factory=list, max_length=10)
+
+
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
     asset_id: str | None = Field(default=None, description="Focus on one asset, e.g. PL-3")
     history: list[ChatTurn] = Field(default_factory=list, max_length=20)
+    live_context: LiveContext | None = None
     stream: bool = True
 
 
@@ -92,7 +100,8 @@ def chat(request: ChatRequest):
 
     history = [t.model_dump() for t in request.history]
     asset_id = request.asset_id.upper() if request.asset_id else None
-    events = agent.chat_events(request.question, asset_id, history)
+    live = request.live_context.model_dump() if request.live_context else None
+    events = agent.chat_events(request.question, asset_id, history, live)
 
     try:
         first = next(events)  # runs retrieval now, so a missing index is a clean 503
@@ -119,6 +128,36 @@ def chat(request: ChatRequest):
         stream(), media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+class AdHocAlert(BaseModel):
+    """An alert that is not in the database (raised by a browser-simulated Demo Mode fault)."""
+    id: int | None = None
+    asset_id: str = Field(max_length=32)
+    severity: Literal["low", "medium", "high", "critical"]
+    status: str = "open"
+    alert_type: str = Field(default="generic", max_length=64)
+    title: str = Field(max_length=160)
+    message: str = Field(max_length=1000)
+    recommended_action: str | None = Field(default=None, max_length=500)
+    readings: dict | None = Field(default=None, description="On-screen values for the asset")
+
+
+@router.post("/explain-alert")
+def explain_adhoc_alert(alert: AdHocAlert):
+    """Same answer as /explain-alert/{id}, for an alert sent in the body (not cached)."""
+    try:
+        from copilot.explain import explain_payload
+    except ImportError as exc:
+        raise _copilot_unavailable(exc) from exc
+    data = alert.model_dump()
+    data["type"] = data.pop("alert_type")
+    readings = data.pop("readings")
+    try:
+        return explain_payload(data, readings)
+    except Exception as exc:
+        logger.exception("explain-alert (ad hoc) failed")
+        raise _copilot_unavailable(exc) from exc
 
 
 @router.post("/explain-alert/{alert_id}")

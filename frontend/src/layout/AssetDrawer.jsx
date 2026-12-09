@@ -88,13 +88,13 @@ function Body({ assetId }) {
             close(null)
             navigate(`/sensors?asset=${asset.id}`)
           }}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 py-2 text-sm text-slate-200 hover:bg-white/5"
+          className="btn btn-secondary flex-1 py-2.5"
         >
           <Activity size={15} /> Live sensors
         </button>
         <button
           onClick={() => openCopilot({ question: `What is the condition of ${asset.id} (${asset.name}) right now and what should I do?`, assetId: asset.id })}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan to-blue py-2 text-sm font-semibold text-[#070B14]"
+          className="btn btn-primary flex-1 py-2.5"
         >
           <Bot size={15} /> Ask Copilot
         </button>

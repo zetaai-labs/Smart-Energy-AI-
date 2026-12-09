@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { ASSETS } from '../data/assets'
 
-const HISTORY_POINTS = 300 // 10 minutes at one reading every 2 s
+const HISTORY_POINTS = 600 // 10 minutes at one reading per second
 const PREF_KEY = 'petrosense_source'
 
 // Live plant state shared by every page.

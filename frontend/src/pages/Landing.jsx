@@ -117,14 +117,14 @@ function LoginForm({ onDone }) {
       <label className="block text-xs text-slate-400">
         Email
         <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required autoComplete="username"
-          className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-cyan/60" />
+          className="field mt-1 w-full py-2" />
       </label>
       <label className="block text-xs text-slate-400">
         Password
         <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required autoComplete="current-password"
-          className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-cyan/60" />
+          className="field mt-1 w-full py-2" />
       </label>
-      <button disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-cyan py-2 text-sm font-semibold text-[#070B14] disabled:opacity-60">
+      <button disabled={busy} className="btn btn-primary w-full py-2.5">
         <LogIn size={15} /> {busy ? 'Signing in…' : 'Sign in'}
       </button>
     </form>
@@ -165,12 +165,12 @@ export default function Landing() {
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <button
             onClick={enter}
-            className="group flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan to-blue px-7 py-3.5 font-semibold text-[#070B14] shadow-[0_0_40px_rgba(34,211,238,0.45)] transition hover:scale-[1.03]"
+            className="btn btn-primary btn-lg group"
           >
             Enter Control Room <ArrowRight size={18} className="transition group-hover:translate-x-1" />
           </button>
           {!user && (
-            <button onClick={() => setShowLogin((v) => !v)} className="rounded-full border border-white/15 px-6 py-3.5 text-sm text-slate-200 hover:bg-white/5">
+            <button onClick={() => setShowLogin((v) => !v)} className="btn btn-secondary btn-lg">
               Sign in
             </button>
           )}

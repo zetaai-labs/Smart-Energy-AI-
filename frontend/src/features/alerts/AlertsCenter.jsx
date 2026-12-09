@@ -122,7 +122,7 @@ export default function AlertsCenter() {
             setMuted(!muted)
             setMutedState(!muted)
           }}
-          className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-slate-300 hover:bg-white/5"
+          className="btn btn-secondary"
           title="Alarm sound for new critical alerts"
         >
           {muted ? '🔇 Sound off' : '🔊 Sound on'}
@@ -141,13 +141,13 @@ export default function AlertsCenter() {
         ))}
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3 backdrop-blur-xl">
-        <div className="flex rounded-lg bg-black/20 p-0.5">
+      <div className="glass mt-6 flex flex-wrap items-center gap-3 rounded-2xl p-3">
+        <div className="flex rounded-xl border border-white/10 bg-[#0F172A] p-1">
           {STATUS_TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setStatusTab(t.id)}
-              className={`rounded-md px-3 py-1.5 text-sm transition ${statusTab === t.id ? 'bg-[#22D3EE]/15 text-[#22D3EE]' : 'text-slate-400 hover:text-white'}`}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${statusTab === t.id ? 'bg-gradient-to-r from-cyan to-blue text-[#04121c] shadow-[0_4px_14px_-4px_rgba(34,211,238,0.6)]' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}
             >
               {t.label}
             </button>
@@ -160,8 +160,8 @@ export default function AlertsCenter() {
               <button
                 key={key}
                 onClick={() => toggleSeverity(key)}
-                className="rounded-full border px-2.5 py-1 text-xs transition"
-                style={{ borderColor: on ? sev.color : 'rgba(255,255,255,0.1)', color: on ? sev.color : '#94A3B8', background: on ? `${sev.color}1A` : 'transparent' }}
+                className="chip"
+                style={on ? { borderColor: sev.color, color: '#fff', background: `${sev.color}33`, boxShadow: `0 0 14px -4px ${sev.color}` } : undefined}
               >
                 {sev.label}
               </button>
@@ -171,7 +171,7 @@ export default function AlertsCenter() {
         <select
           value={asset}
           onChange={(e) => setAsset(e.target.value)}
-          className="rounded-lg border border-white/10 bg-[#0B1120] px-2 py-1.5 text-sm text-slate-200"
+          className="field"
           aria-label="Filter by asset"
         >
           <option value="">All assets</option>
@@ -183,7 +183,7 @@ export default function AlertsCenter() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search alerts…"
-          className="min-w-40 flex-1 rounded-lg border border-white/10 bg-transparent px-3 py-1.5 text-sm text-white placeholder:text-slate-500 focus:border-[#22D3EE]/60 focus:outline-none"
+          className="field min-w-40 flex-1 placeholder:text-slate-500"
         />
       </div>
 

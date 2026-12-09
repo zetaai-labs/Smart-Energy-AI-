@@ -136,7 +136,7 @@ export default function LiveSensors() {
             <button
               key={m}
               onClick={() => toggleMetric(m)}
-              className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition ${on ? 'border-cyan/40 bg-cyan/10 text-white' : 'border-white/10 text-slate-400 hover:text-slate-200'}`}
+              className={`chip ${on ? 'chip-on' : ''}`}
             >
               <StatusDot status={level} size={6} />
               {METRICS[m].label}

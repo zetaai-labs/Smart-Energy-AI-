@@ -29,10 +29,10 @@ export default function CriticalAlertOverlay({ alert, onView, onDismiss }) {
             </div>
           </div>
           <div className="mt-3 flex justify-end gap-2">
-            <button onClick={onDismiss} className="rounded-lg px-3 py-1.5 text-sm text-slate-300 hover:bg-white/5">
+            <button onClick={onDismiss} className="btn btn-secondary">
               Dismiss
             </button>
-            <button onClick={() => onView(alert)} className="rounded-lg bg-[#EF4444] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#F87171]">
+            <button onClick={() => onView(alert)} className="btn btn-danger">
               View alert
             </button>
           </div>

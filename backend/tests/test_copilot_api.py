@@ -51,7 +51,7 @@ def pl3_alert(client):
 
 def use_model(monkeypatch, *messages):
     model = ScriptedChatModel(script=list(messages), calls=[])
-    monkeypatch.setattr(llm, "get_llm", lambda: model)
+    monkeypatch.setattr(llm, "get_llm", lambda name=None: model)
     return model
 
 
@@ -134,7 +134,7 @@ def test_chat_streams_server_sent_events(client, monkeypatch):
 
 
 def test_chat_falls_back_when_gemini_fails(client, monkeypatch, pl3_alert):
-    def broken():
+    def broken(name=None):
         raise RuntimeError("429 RESOURCE_EXHAUSTED")
     monkeypatch.setattr(llm, "get_llm", broken)
     body = client.post("/api/copilot/chat", json={"question": "What happened at PL-3?", "stream": False}).json()
@@ -145,7 +145,7 @@ def test_chat_falls_back_when_gemini_fails(client, monkeypatch, pl3_alert):
 
 def test_off_topic_question_skips_gemini(client, monkeypatch):
     monkeypatch.setattr(store, "search", lambda q, k, asset_id=None: [sop_hit(0.3)])
-    monkeypatch.setattr(llm, "get_llm", lambda: pytest.fail("must not call Gemini"))
+    monkeypatch.setattr(llm, "get_llm", lambda name=None: pytest.fail("must not call Gemini"))
     body = client.post("/api/copilot/chat", json={"question": "Capital of France?", "stream": False}).json()
     assert body["answer"].startswith("I don't know")
 
@@ -175,7 +175,7 @@ def test_explain_alert_returns_cause_risk_three_steps_and_caches(client, monkeyp
         def with_structured_output(self, schema):
             return _Structured(result, prompts)
 
-    monkeypatch.setattr(llm, "get_llm", lambda: Fake())
+    monkeypatch.setattr(llm, "get_llm", lambda name=None: Fake())
     first = client.post(f"/api/copilot/explain-alert/{pl3_alert}").json()
     assert first["steps"] == ["Reduce pumping", "Isolate PL-3 [1]", "Call supervisor"]
     assert first["cached"] is False and first["sources"]
@@ -185,7 +185,7 @@ def test_explain_alert_returns_cause_risk_three_steps_and_caches(client, monkeyp
 
 
 def test_explain_alert_fallback_and_404(client, monkeypatch, pl3_alert):
-    monkeypatch.setattr(llm, "get_llm", lambda: (_ for _ in ()).throw(RuntimeError("no key")))
+    monkeypatch.setattr(llm, "get_llm", lambda name=None: (_ for _ in ()).throw(RuntimeError("no key")))
     body = client.post(f"/api/copilot/explain-alert/{pl3_alert}").json()
     assert body["degraded"] is True and 1 <= len(body["steps"]) <= 3
     assert client.post("/api/copilot/explain-alert/999999").status_code == 404
@@ -203,3 +203,62 @@ def test_status_and_suggestions(client, pl3_alert):
 def test_numbered_steps_join_wrapped_lines():
     body = "1. Acknowledge the alert. Check the\n   pressure profile.\n2. Open valves.\n\nNot a step."
     assert explain.numbered_steps(body) == ["Acknowledge the alert. Check the pressure profile.", "Open valves."]
+
+
+def test_chat_moves_to_fallback_model_when_gemini_is_busy(client, monkeypatch, pl3_alert):
+    """503 "high demand" on the main model: the next model in the chain answers."""
+    from langchain_core.messages import AIMessage
+    from copilot import config
+
+    class Busy:
+        def bind_tools(self, _tools):
+            return self
+
+        def stream(self, _messages):
+            raise RuntimeError("503 UNAVAILABLE. This model is currently experiencing high demand.")
+            yield  # pragma: no cover
+
+    class Ok(Busy):
+        def stream(self, _messages):
+            yield AIMessage(content="PL-3 has an open leak alert.")
+
+    monkeypatch.setattr(config, "GEMINI_FALLBACK_MODELS", ["backup-model"])
+    monkeypatch.setattr(llm, "get_llm", lambda name=None: Ok() if name == "backup-model" else Busy())
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    body = client.post("/api/copilot/chat", json={"question": "What happened at PL-3?", "stream": False}).json()
+    assert body["degraded"] is False
+    assert body["answer"] == "PL-3 has an open leak alert."
+
+
+def test_chat_uses_on_screen_simulated_data(client, monkeypatch):
+    """A Demo Mode fault simulated in the browser: the prompt carries the on-screen values."""
+    model = use_model(monkeypatch, AIMessage(content="PL-3 outlet flow 602 m³/h, 14% below inlet (simulated)."))
+    body = client.post("/api/copilot/chat", json={
+        "question": "What happened at PL-3?", "stream": False,
+        "live_context": {"source": "demo_fault",
+                         "readings": [{"asset_id": "PL-3", "inlet_flow": 700, "outlet_flow": 602}],
+                         "alerts": [{"asset_id": "PL-3", "severity": "critical", "title": "Possible leak", "alert_type": "pipeline_leak"}]},
+    }).json()
+    assert body["degraded"] is False
+    system_prompt = model.calls[0][0].content
+    assert "ON-SCREEN DATA (Demo Mode fault simulation)" in system_prompt
+    assert '"outlet_flow": 602' in system_prompt
+
+
+def test_explain_adhoc_alert(client, monkeypatch):
+    prompts = []
+    result = explain.Explanation(cause="Outlet flow 14% below inlet", risk="Product loss", steps=["Isolate [1]", "Dispatch crew", "Log it"])
+
+    class Fake:
+        def with_structured_output(self, schema):
+            return _Structured(result, prompts)
+
+    monkeypatch.setattr(llm, "get_llm", lambda name=None: Fake())
+    body = client.post("/api/copilot/explain-alert", json={
+        "id": 900001, "asset_id": "PL-3", "severity": "critical", "alert_type": "pipeline_leak",
+        "title": "Possible leak", "message": "Outlet flow 14% lower than inlet",
+        "readings": {"inlet_flow": 700, "outlet_flow": 602},
+    }).json()
+    assert body["steps"] == ["Isolate [1]", "Dispatch crew", "Log it"]
+    assert body["alert_id"] == 900001
+    assert "602" in str(prompts)
