@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowRight, LogIn } from 'lucide-react'
 import { toast } from 'sonner'
-import Logo from '../layout/Logo'
 import { API_URL } from '../lib/api'
 import { usingMocks } from '../lib/dataMode'
 
@@ -150,12 +149,9 @@ export default function Landing() {
         transition={{ duration: 0.65, ease: [0.4, 0, 0.2, 1] }}
         className="relative z-10 flex flex-col items-center text-center"
       >
-        <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.6, ease: 'easeOut' }}>
-          <Logo size={84} glow />
-        </motion.div>
         <motion.h1
           initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.4 }}
-          className="mt-6 font-display text-5xl font-bold tracking-tight text-white md:text-7xl"
+          className="font-display text-5xl font-bold tracking-tight text-white md:text-7xl"
         >
           Petro<span className="bg-gradient-to-r from-cyan to-blue bg-clip-text text-transparent">Sense</span> AI
         </motion.h1>
