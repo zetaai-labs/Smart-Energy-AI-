@@ -1,10 +1,13 @@
 import logging
+import os
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.alerts import router as alerts_router
+from app.api.copilot import router as copilot_router, warm_up as copilot_warm_up
 from app.api.demo import router as demo_router
 from app.api.websocket import router as websocket_router
 from app.api.readings import router as readings_router
@@ -24,6 +27,24 @@ logging.basicConfig(
 logger = logging.getLogger("petrosense")
 
 
+class _QuietPolling(logging.Filter):
+    """Hide successful GETs the dashboard polls every few seconds (alerts, health) from
+    the uvicorn access log, so real requests and errors stay readable."""
+
+    PATHS = ("/api/alerts", "/health", "/api/copilot/status")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) == 5:
+            _, method, path, _, status = args
+            if method == "GET" and str(path).split("?")[0] in self.PATHS and int(status) < 400:
+                return False
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_QuietPolling())
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Creates tables + additive columns/indexes, then seeds the 8 assets (idempotent).
@@ -33,6 +54,9 @@ async def lifespan(app: FastAPI):
         with SessionLocal() as db:
             seed_assets(db)
             seed_initial_readings(db)
+    if os.getenv("COPILOT_WARMUP", "true").lower() != "false":
+        # Background thread: loading the embedding model takes a few seconds
+        threading.Thread(target=copilot_warm_up, name="copilot-warmup", daemon=True).start()
     logger.info("%s started (env=%s)", settings.app_name, settings.env)
     yield
     logger.info("%s shutting down", settings.app_name)
@@ -40,6 +64,13 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return {"name": settings.app_name, "docs": "/docs", "health": "/health"}
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -56,3 +87,4 @@ app.include_router(readings_router)
 app.include_router(websocket_router)
 app.include_router(demo_router)
 app.include_router(alerts_router)
+app.include_router(copilot_router)
