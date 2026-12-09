@@ -75,10 +75,31 @@ def test_active_alerts_tool_lists_injected_fault(client, pl3_alert):
     assert pl3_alert in ids
 
 
-def test_predictions_and_forecast_are_honest_when_models_missing(client):
+def test_predictions_are_honest_when_model_not_running(client):
     preds = tools.predictions()
     assert preds["count"] == 0 and "No predictive-maintenance output" in preds["note"]
+
+
+def test_forecast_tool_without_model_says_not_available(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "ml.forecasting.service", None)  # import fails
     assert tools.energy_forecast()["available"] is False
+
+
+def test_forecast_tool_is_compact(monkeypatch):
+    import types
+    import sys
+
+    points = [{"ds": f"2026-12-10T{h:02d}:00:00Z", "yhat": 2400.0 + h, "yhat_lower": 2300.0,
+               "yhat_upper": 2500.0} for h in range(24)]
+    fake = types.SimpleNamespace(get_energy_forecast=lambda horizon_hours: {
+        "horizon_hours": horizon_hours, "points": points, "summary": {"peak_kw": 2423.0},
+        "peak_threshold_kw": 2480.0, "peak_warnings": [], "mape": 1.4, "data_source": "simulated"})
+    monkeypatch.setitem(sys.modules, "ml.forecasting.service", fake)
+    out = tools.energy_forecast(24)
+    assert out["available"] is True and len(out["every_3h"]) == 8
+    assert "points" not in out
 
 
 # ---- chat ----------------------------------------------------------------------

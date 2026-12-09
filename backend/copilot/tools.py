@@ -154,16 +154,32 @@ def predictions(asset_id: str | None = None) -> dict:
     return {"predictions": items, "count": len(items)}
 
 
+NOT_AVAILABLE = {"available": False,
+                 "note": "Energy forecast model is not available. Current power draw is "
+                         "available from get_latest_readings."}
+
+
 def energy_forecast(horizon_hours: int = 24) -> dict:
-    """Energy forecast from Nehal's model. Until /api/forecast/energy is live (Day 8
-    integration), report that honestly instead of inventing numbers."""
+    """Compact summary of Nehal's energy forecast for the LLM: totals, peak warnings and
+    one point every 3 h (not all hourly points: saves tokens and free-tier quota).
+    If the model is missing, say so honestly instead of inventing numbers."""
     try:
-        from ml.forecasting.service import get_energy_forecast  # Nehal's module (planned)
-    except ImportError:
-        return {"available": False,
-                "note": "Energy forecast model is not deployed yet. Current power draw is "
-                        "available from get_latest_readings."}
-    return {"available": True, **get_energy_forecast(horizon_hours=horizon_hours)}
+        from ml.forecasting.service import get_energy_forecast
+
+        fc = get_energy_forecast(horizon_hours=max(1, min(int(horizon_hours), 168)))
+    except Exception:  # module, Prophet or trained model missing
+        return NOT_AVAILABLE
+    return {
+        "available": True,
+        "unit": "kW",
+        "horizon_hours": fc["horizon_hours"],
+        "summary": fc["summary"],
+        "peak_threshold_kw": fc["peak_threshold_kw"],
+        "peak_warnings": fc["peak_warnings"][:5],
+        "every_3h": [{"ds": p["ds"], "kw": p["yhat"]} for p in fc["points"][::3]][:24],
+        "mape_pct": fc["mape"],
+        "data_source": fc["data_source"],
+    }
 
 
 # ---- LangChain tool wrappers (docstrings are what Gemini reads) -------------------

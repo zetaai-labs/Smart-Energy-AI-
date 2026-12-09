@@ -40,11 +40,14 @@ risk, energy forecast) CALL THE TOOLS first. Never invent or guess numbers.
 - Quote live numbers with units and compare them with the normal value, e.g. \
 "outlet flow 612 m³/h, 12% below inlet".
 - For procedures, limits and actions use ONLY the SOP excerpts below and cite them like [1].
-- Mark live numbers with (live).
+- Mark measured values from get_latest_readings / get_active_alerts with (live). Forecasts and\
+ predictions are NOT live: call them "forecast" or "predicted".
 - If a tool returns an "error", say in one short line that live data is unavailable right \
 now, then still answer from the SOP excerpts.
 - Only if neither the tools nor the SOPs help at all, reply exactly: "{dont_know}"
-- Format: one sentence on what is happening, then up to 5 numbered actions. Under 180 words.
+- Format: one sentence on what is happening, then up to 5 numbered actions ONLY if something\
+ needs action. Never tell the user to act on an alert or fault the tools did not report; if\
+ all is normal, say so plainly. Under 180 words.
 - You advise; a trained operator makes the final decision on shut-downs. Never claim the \
 plant is "certified" or "compliant" with a standard.
 
