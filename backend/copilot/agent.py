@@ -1,0 +1,223 @@
+"""Copilot chat engine: SOP retrieval + Gemini tool calling, as a stream of events.
+
+`chat_events()` yields dicts that the API sends as Server-Sent Events:
+
+    {"type": "sources", "sources": [...]}            SOP chunks given to the model
+    {"type": "tool",    "name": ..., "args": {...}}  a live-data tool is being called
+    {"type": "token",   "text": "..."}               answer text as it streams
+    {"type": "done",    "answer": ..., "sources": [...], "tools_used": [...], "degraded": bool}
+
+If Gemini fails (no key, free-tier quota, network) the Copilot still answers with the
+live alerts and the matching SOP steps, marked `degraded`, so the demo never goes blank.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+from dataclasses import asdict
+from datetime import datetime, timezone
+from typing import Iterator
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+
+from copilot import config, rag, tools
+
+logger = logging.getLogger("petrosense.copilot")
+
+MAX_TOOL_ROUNDS = 3
+MAX_HISTORY = 6
+
+AGENT_PROMPT = """You are PetroSense AI Copilot for an oil & gas / industrial energy plant. \
+You help control-room operators and managers. Current time (UTC): {now}.
+
+Plant assets: P-101 Crude Transfer Pump, P-102 Booster Pump, C-201 Gas Compressor, \
+H-301 Pipeline Heater, M-401 Drive Motor, PL-1/PL-2/PL-3 pipeline segments in series.
+{focus}
+How to answer:
+- For anything about the current state (live values, what is happening, alerts, failure \
+risk, energy forecast) CALL THE TOOLS first. Never invent or guess numbers.
+- Quote live numbers with units and compare them with the normal value, e.g. \
+"outlet flow 612 m³/h, 12% below inlet".
+- For procedures, limits and actions use ONLY the SOP excerpts below and cite them like [1].
+- Mark measured values from get_latest_readings / get_active_alerts with (live). Forecasts and\
+ predictions are NOT live: call them "forecast" or "predicted".
+- If a tool returns an "error", say in one short line that live data is unavailable right \
+now, then still answer from the SOP excerpts.
+- Only if neither the tools nor the SOPs help at all, reply exactly: "{dont_know}"
+- Format: one sentence on what is happening, then up to 5 numbered actions ONLY if something\
+ needs action. Never tell the user to act on an alert or fault the tools did not report; if\
+ all is normal, say so plainly. Under 180 words.
+- You advise; a trained operator makes the final decision on shut-downs. Never claim the \
+plant is "certified" or "compliant" with a standard.
+
+SOP excerpts:
+{context}"""
+
+_ASSET_RE = re.compile(r"\b(P-10[12]|C-201|H-301|M-401|PL-[123])\b", re.IGNORECASE)
+_PLANT_WORDS = re.compile(
+    r"\b(alert|alarm|reading|live|now|current|status|pressure|temperature|flow|vibration|"
+    r"power|energy|forecast|fail|failure|rul|maintenance|plant|pump|compressor|heater|motor|"
+    r"pipeline|leak|blockage|red|critical|risk|kpi)\w*",
+    re.IGNORECASE,
+)
+
+
+def mentioned_assets(text: str) -> list[str]:
+    return sorted({m.upper() for m in _ASSET_RE.findall(text)})
+
+
+def is_plant_question(question: str) -> bool:
+    return bool(_ASSET_RE.search(question) or _PLANT_WORDS.search(question))
+
+
+def _history_messages(history: list[dict] | None):
+    out = []
+    for item in (history or [])[-MAX_HISTORY:]:
+        content = str(item.get("content", ""))[:2000]
+        if item.get("role") == "user":
+            out.append(HumanMessage(content))
+        elif item.get("role") == "assistant":
+            out.append(AIMessage(content))
+    return out
+
+
+def _system_prompt(question: str, asset_id: str | None, hits) -> str:
+    assets = [asset_id] if asset_id else mentioned_assets(question)
+    focus = f"The user is asking about: {', '.join(assets)}.\n" if assets else ""
+    context = "\n\n".join(f"[{i}] {h.text}" for i, h in enumerate(hits, 1)) or "(no matching SOP)"
+    return AGENT_PROMPT.format(
+        now=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"),
+        focus=focus, dont_know=rag.DONT_KNOW, context=context,
+    )
+
+
+def run_tool(name: str, args: dict) -> dict:
+    tool = tools.TOOLS_BY_NAME.get(name)
+    if tool is None:
+        return {"error": f"Unknown tool {name}"}
+    try:
+        return tool.invoke(args or {})
+    except Exception as exc:  # bad asset id from the model, DB hiccup...
+        logger.warning("Copilot tool %s failed: %s", name, exc)
+        return {"error": str(exc)}
+
+
+def retrieval_query(question: str, asset_id: str | None) -> str:
+    """A question like "What happened at PL-3?" says nothing about the fault, so add the titles of that
+    asset's active alerts: a high-pressure alert then finds the blockage SOP, not the leak one."""
+    assets = [asset_id] if asset_id else mentioned_assets(question)
+    if len(assets) != 1:
+        return question
+    try:
+        alerts = tools.active_alerts(assets[0], limit=2)["alerts"]
+    except Exception:  # DB down: plain question still works
+        return question
+    extra = " ".join(f"{a['title']} {a['type'].replace('_', ' ')}" for a in alerts)
+    return f"{question} {extra}".strip()
+
+
+def best_action_hit(hits):
+    """The highest-ranked SOP chunk that contains numbered steps, else the top chunk."""
+    for hit in hits:
+        if re.search(r"^\s*1\.\s", hit.text, re.MULTILINE):
+            return hit
+    return hits[0] if hits else None
+
+
+def fallback_answer(question: str, asset_id: str | None, hits, reason: str) -> str:
+    """Answer without the LLM: live alerts + the best SOP excerpt."""
+    assets = [asset_id] if asset_id else mentioned_assets(question)
+    lines = [f"⚠ AI model unavailable ({reason}). Showing live data and the matching SOP instead.", ""]
+    try:
+        alerts = tools.active_alerts(assets[0] if len(assets) == 1 else None, limit=3)["alerts"]
+    except Exception:
+        alerts = []
+    if alerts:
+        lines.append("Active alerts:")
+        lines += [f"- [{a['severity'].upper()}] {a['asset_id']}: {a['title']} – {a['message']}"
+                  f"{' Action: ' + a['recommended_action'] if a['recommended_action'] else ''}"
+                  for a in alerts]
+        lines.append("")
+    best = best_action_hit(hits)
+    if best:
+        ref = hits.index(best) + 1
+        body = best.text.split("\n\n", 1)[-1]
+        lines += [f"From {best.doc_id} – {best.title} › {best.section} [{ref}]:", body]
+    if not alerts and not hits:
+        lines.append(rag.DONT_KNOW)
+    return "\n".join(lines).strip()
+
+
+def chat_events(question: str, asset_id: str | None = None,
+                history: list[dict] | None = None) -> Iterator[dict]:
+    from copilot.llm import get_llm  # lazy: key checked on first use
+
+    hits = rag.retrieve(retrieval_query(question, asset_id), asset_id)
+    sources = [asdict(s) for s in rag._sources(hits)]
+    yield {"type": "sources", "sources": sources}
+
+    answer_parts: list[str] = []
+    tools_used: list[str] = []
+    degraded = False
+
+    if not hits and not is_plant_question(question):
+        answer_parts.append(rag.DONT_KNOW)
+        yield {"type": "token", "text": rag.DONT_KNOW}
+    else:
+        messages = [SystemMessage(_system_prompt(question, asset_id, hits)),
+                    *_history_messages(history), HumanMessage(question)]
+        try:
+            llm = get_llm()
+            for round_no in range(MAX_TOOL_ROUNDS + 1):
+                # last round: no tools, so the model must answer with what it has
+                model = llm.bind_tools(tools.TOOLS) if round_no < MAX_TOOL_ROUNDS else llm
+                final = None
+                for chunk in model.stream(messages):
+                    final = chunk if final is None else final + chunk
+                    if chunk.text:
+                        answer_parts.append(chunk.text)
+                        yield {"type": "token", "text": chunk.text}
+                if final is None or not getattr(final, "tool_calls", None):
+                    break
+                messages.append(final)
+                for call in final.tool_calls:
+                    tools_used.append(call["name"])
+                    yield {"type": "tool", "name": call["name"], "args": call.get("args") or {}}
+                    result = run_tool(call["name"], call.get("args") or {})
+                    messages.append(ToolMessage(json.dumps(result, default=str),
+                                                tool_call_id=call["id"], name=call["name"]))
+            if not "".join(answer_parts).strip():
+                raise RuntimeError("empty answer from model")
+        except Exception as exc:
+            logger.warning("Copilot LLM failed, using fallback: %s", exc)
+            degraded = True
+            reason = _short_reason(exc)
+            if answer_parts:  # failed mid-stream: close the partial answer cleanly
+                text = f"\n\n⚠ Answer interrupted ({reason})."
+            else:
+                text = fallback_answer(question, asset_id, hits, reason)
+            answer_parts.append(text)
+            yield {"type": "token", "text": text}
+
+    yield {"type": "done", "answer": "".join(answer_parts).strip(), "sources": sources,
+           "tools_used": tools_used, "degraded": degraded}
+
+
+def _short_reason(exc: Exception) -> str:
+    text = str(exc)
+    if "GEMINI_API_KEY" in text:
+        return "GEMINI_API_KEY not set"
+    if "429" in text or "RESOURCE_EXHAUSTED" in text or "quota" in text.lower():
+        return "Gemini free-tier quota reached"
+    if "timeout" in text.lower() or "timed out" in text.lower():
+        return "Gemini timed out"
+    return type(exc).__name__
+
+
+def chat(question: str, asset_id: str | None = None, history: list[dict] | None = None) -> dict:
+    """Non-streaming version: the final `done` event."""
+    for event in chat_events(question, asset_id, history):
+        if event["type"] == "done":
+            return {k: v for k, v in event.items() if k != "type"}
+    raise RuntimeError("chat stream ended without a result")

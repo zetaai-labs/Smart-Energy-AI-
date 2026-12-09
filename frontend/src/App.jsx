@@ -1,49 +1,54 @@
+import { useEffect, useState } from 'react'
+import AlertsCenter from './features/alerts/AlertsCenter'
+import CopilotPanel from './features/copilot/CopilotPanel'
+import { API_URL, getJSON, USE_MOCKS } from './lib/api'
 
-import { useEffect, useState } from "react";
-
-function App() {
-  const [backendStatus, setBackendStatus] = useState("Checking...");
-  const [error, setError] = useState("");
+// Temporary shell until Shivanshu's router + app layout is merged. To mount there:
+//   route "/alerts" -> <AlertsCenter />,  and render <CopilotPanel /> once in the layout.
+function BackendStatus() {
+  const [status, setStatus] = useState(USE_MOCKS ? 'mock' : 'checking')
 
   useEffect(() => {
-    fetch("http://127.0.0.1:8000/health")
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("Backend request failed");
-        }
-        return response.json();
-      })
-      .then((data) => {
-        setBackendStatus(data.status);
-      })
-      .catch((err) => {
-        setBackendStatus("Disconnected");
-        setError(err.message);
-      });
-  }, []);
+    if (USE_MOCKS) return
+    let cancelled = false
+    const check = () =>
+      getJSON('/health')
+        .then(() => !cancelled && setStatus('online'))
+        .catch(() => !cancelled && setStatus('offline'))
+    check()
+    const timer = setInterval(check, 15000)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [])
 
+  const styles = {
+    online: ['#10B981', 'Backend online'],
+    offline: ['#EF4444', `Backend offline ${API_URL || '(127.0.0.1:8000)'}`],
+    checking: ['#F59E0B', 'Connecting…'],
+    mock: ['#38BDF8', 'Mock data'],
+  }
+  const [color, label] = styles[status]
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center">
-      <h1 className="text-4xl font-bold text-cyan-400">
-        PetroSense AI
-      </h1>
-
-      <p className="mt-3 text-slate-300">
-        Industrial Monitoring & Energy Intelligence
-      </p>
-
-      <div className="mt-8 rounded-xl bg-slate-800 p-6 text-center">
-        <h2 className="text-xl font-semibold">Backend Connection</h2>
-
-        <p className="mt-3 text-lg">
-          Status:{" "}
-          <span className="text-green-400">{backendStatus}</span>
-        </p>
-
-        {error && <p className="mt-2 text-red-400">{error}</p>}
-      </div>
-    </div>
-  );
+    <span className="flex items-center gap-2 text-xs text-slate-400">
+      <span className="h-2 w-2 rounded-full" style={{ background: color, boxShadow: `0 0 8px ${color}` }} />
+      {label}
+    </span>
+  )
 }
 
-export default App;
+export default function App() {
+  return (
+    <div className="min-h-screen bg-[#070B14] bg-[radial-gradient(ellipse_at_top,rgba(34,211,238,0.08),transparent_60%)] text-white">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/[0.06] bg-[#070B14]/80 px-6 py-3 backdrop-blur-xl">
+        <span className="text-lg font-semibold tracking-tight">
+          Petro<span className="text-[#22D3EE]">Sense</span> AI
+        </span>
+        <BackendStatus />
+      </header>
+      <AlertsCenter />
+      <CopilotPanel />
+    </div>
+  )
+}

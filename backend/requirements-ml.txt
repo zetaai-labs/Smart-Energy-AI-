@@ -1,0 +1,9 @@
+# Predictive maintenance + energy forecasting (owner: Nehal)
+#   pip install -r requirements-ml.txt
+-r requirements.txt
+scikit-learn>=1.5
+xgboost>=2.1
+shap>=0.46
+prophet>=1.1.5
+apscheduler>=3.10
+joblib>=1.4

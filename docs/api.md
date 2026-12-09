@@ -495,42 +495,85 @@ The response should return a downloadable file. Exact content type and error beh
 
 ## 4.13 AI Copilot
 
+**Owner:** Kuheli. LLM: Google Gemini (free tier), via LangChain. Knowledge base: SOP documents in `backend/copilot/knowledge_base/` (RAG with ChromaDB).
+
 ### POST `/copilot/chat`
 
-**Owner:** Kuheli
+Ask a question. The Copilot searches the SOPs and calls live-data tools (`get_latest_readings`, `get_active_alerts`, `get_predictions`, `get_forecast`) before answering.
 
-**Purpose:** Accept a user question and return an AI-generated answer using the knowledge base and relevant live system information.
+Request:
 
-Planned capabilities:
+```json
+{
+  "question": "What happened at PL-3 and what should we do?",
+  "asset_id": "PL-3",
+  "history": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}],
+  "stream": true
+}
+```
 
-- Retrieval-Augmented Generation (RAG)
-- Source citations
-- Live readings and alert context through agentic tools
-- Streamed answers
-- Honest fallback when information is insufficient
+| Field | Type | Notes |
+|---|---|---|
+| `question` | string, 1–1000 chars | required |
+| `asset_id` | string or null | optional focus asset; unknown id → 422 |
+| `history` | list, max 20 | previous turns; the last 6 are used |
+| `stream` | bool, default `true` | `false` returns the final JSON only |
 
-Planned agentic tools:
+**Streamed response** (`stream: true`): `text/event-stream` (Server-Sent Events). Each event is `event: <type>` + `data: <json>`:
 
-- `get_latest_readings`
-- `get_active_alerts`
-- `get_predictions`
-- `get_forecast`
+| type | data | when |
+|---|---|---|
+| `sources` | `{"sources": [Source]}` | first, before any text (show source chips) |
+| `tool` | `{"name": "get_active_alerts", "args": {"asset_id": "PL-3"}}` | each live-data call |
+| `token` | `{"text": "..."}` | answer text, append in order |
+| `done` | `{"answer", "sources", "tools_used", "degraded"}` | last event |
+| `error` | `{"message": "..."}` | stream failed after it started |
 
-Request and streamed response schemas: TBD.
+Source:
+
+```json
+{"ref": 1, "doc_id": "SOP-PL-01", "title": "Pipeline Leak Response", "section": "Immediate actions (first 5 minutes)", "source": "pipeline_leak_response.md", "score": 0.78}
+```
+
+The answer cites sources as `[1]`, `[2]` (matching `ref`) and marks live numbers with `(live)`.
+
+**Non-streamed response** (`stream: false`): the `done` payload:
+
+```json
+{"answer": "...", "sources": [], "tools_used": ["get_active_alerts"], "degraded": false}
+```
+
+`degraded: true` means Gemini was unavailable (no key, free-tier quota, timeout); the answer then lists live alerts and the best-matching SOP steps instead. Off-topic questions get "I don't know..." without calling Gemini.
+
+Errors: 422 invalid request, 503 Copilot not ready (knowledge base not built or extras not installed).
 
 ### POST `/copilot/explain-alert/{id}`
 
-**Owner:** Kuheli
+Explain one alert. Query `refresh=true` skips the cache.
 
-**Purpose:** Explain a selected alert.
+```json
+{
+  "alert_id": 412,
+  "asset_id": "PL-3",
+  "severity": "critical",
+  "cause": "Outlet flow 12% lower than inlet for 14 s with falling pressure (live): likely leak.",
+  "risk": "Oil release, fire and environmental risk. Act immediately.",
+  "steps": ["Isolate PL-3 block valves [1]", "Reduce P-101/P-102 speed [1]", "Dispatch field crew to ~60% along PL-3 [1]"],
+  "sources": [],
+  "degraded": false,
+  "cached": false
+}
+```
 
-Expected output:
+Errors: 404 alert not found, 503 Copilot not ready.
 
-- Possible cause
-- Risk
-- Three recommended steps to fix the issue
+### GET `/copilot/suggestions`
 
-Response schema and streaming format: TBD.
+`{"suggestions": ["What happened at PL-3 and what should we do?", "..."]}`: questions about current high/critical alerts first, then general ones.
+
+### GET `/copilot/status`
+
+`{"llm_provider": "gemini", "model": "gemini-flash-lite-latest", "llm_configured": true, "knowledge_base_ready": true, "chunks": 71}`
 
 ---
 
@@ -594,7 +637,6 @@ Before freezing this contract, the team must finalize:
 - Error response structure.
 - Pagination requirements, if needed.
 - WebSocket event payload schemas for all event types.
-- Streaming response format for Copilot.
 - Exact analytics filter applicability and comparison-period parameters.
 
 **Contract freeze:** Only after all endpoint owners have reviewed and approved the final schemas.
