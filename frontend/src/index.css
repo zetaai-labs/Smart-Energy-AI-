@@ -1,4 +1,58 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* Design system (plan section 5) */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --color-ink: #070B14;
+  --color-cyan: #22D3EE;
+  --color-blue: #3B82F6;
+  --color-ok: #10B981;
+  --color-low: #38BDF8;
+  --color-medium: #F59E0B;
+  --color-high: #F97316;
+  --color-critical: #EF4444;
+}
+
+html, body, #root { min-height: 100%; }
+
+body {
+  margin: 0;
+  background: #070B14;
+  color: #E2E8F0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Page background: radial glow + faint grid */
+.app-bg {
+  background-color: #070B14;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(34, 211, 238, 0.10), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(59, 130, 246, 0.07), transparent 60%),
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: auto, auto, 40px 40px, 40px 40px;
+  background-attachment: fixed;
+}
+
+@utility glass {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+@utility font-display { font-family: var(--font-display); }
+@utility tabular { font-variant-numeric: tabular-nums; }
+
+/* Thin dark scrollbars */
+* { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.15) transparent; }
 
 /* Critical-alert moment (Alerts Center) */
 @keyframes criticalGlow {
@@ -11,6 +65,34 @@
   to { opacity: 1; transform: translate(-50%, 0); }
 }
 
-body {
-  background: #070B14;
+@keyframes pulseDot {
+  0% { box-shadow: 0 0 0 0 var(--dot, #10B981); }
+  70% { box-shadow: 0 0 0 8px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.pulse-dot { animation: pulseDot 1.8s ease-out infinite; }
+
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
+.blink { animation: blink 0.9s steps(2, start) infinite; }
+
+@keyframes caret { 50% { opacity: 0; } }
+.caret { animation: caret 1s step-end infinite; }
+
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.skeleton { position: relative; overflow: hidden; background: rgba(255,255,255,0.04); }
+.skeleton::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+  animation: shimmer 1.4s infinite;
+}
+
+/* Full-screen red glow on a new critical alert (shown everywhere, not just Alerts) */
+.critical-vignette {
+  pointer-events: none; position: fixed; inset: 0; z-index: 60;
+  box-shadow: inset 0 0 160px 30px rgba(239, 68, 68, 0.55);
+  animation: criticalGlow 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

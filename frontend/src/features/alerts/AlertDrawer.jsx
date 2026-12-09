@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { postJSON, USE_MOCKS } from '../../lib/api'
+import { postJSON } from '../../lib/api'
+import { usingMocks } from '../../lib/dataMode'
 import { severityOf } from '../../lib/severity'
 import { mockExplain } from '../../mocks/copilot'
 import AnswerText from '../copilot/AnswerText'
@@ -21,7 +22,7 @@ function Explanation({ alert }) {
   const load = async (refresh = false) => {
     setState({ status: 'loading' })
     try {
-      const data = USE_MOCKS
+      const data = usingMocks()
         ? await new Promise((r) => setTimeout(() => r(mockExplain(alert)), 700))
         : await postJSON(`/api/copilot/explain-alert/${alert.id}${refresh ? '?refresh=true' : ''}`)
       setState({ status: 'done', data })

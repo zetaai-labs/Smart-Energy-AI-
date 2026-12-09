@@ -1,12 +1,12 @@
 import { useCallback, useMemo, useState } from 'react'
-import { playAlarm, isMuted, setMuted } from '../../lib/alarmSound'
+import { useSearchParams } from 'react-router-dom'
+import { isMuted, setMuted } from '../../lib/alarmSound'
 import { SEVERITY, severityOf } from '../../lib/severity'
 import AlertDrawer from './AlertDrawer'
-import CriticalAlertOverlay from './CriticalAlertOverlay'
 import { clock, dayLabel, timeAgo } from './timeFormat'
 import { useAlerts } from './useAlerts'
 
-const ASSETS = ['P-101', 'P-102', 'C-201', 'H-301', 'M-401', 'PL-1', 'PL-2', 'PL-3']
+import { ASSET_IDS as ASSETS } from '../../data/assets'
 const STATUS_TABS = [
   { id: 'active', label: 'Active', match: (a) => a.status !== 'resolved' },
   { id: 'open', label: 'Open', match: (a) => a.status === 'open' },
@@ -59,19 +59,25 @@ function SkeletonRows() {
 }
 
 export default function AlertsCenter() {
-  const [critical, setCritical] = useState(null)
-  const [selectedId, setSelectedId] = useState(null)
+  // ?alert=<id> opens that alert (used by the global critical overlay and the command menu)
+  const [params, setParams] = useSearchParams()
+  const selectedId = params.get('alert') ? Number(params.get('alert')) : null
+  const setSelectedId = useCallback(
+    (id) => setParams((p) => {
+      const next = new URLSearchParams(p)
+      if (id == null) next.delete('alert')
+      else next.set('alert', String(id))
+      return next
+    }, { replace: true }),
+    [setParams],
+  )
   const [statusTab, setStatusTab] = useState('active')
   const [severities, setSeverities] = useState([]) // empty = all
   const [asset, setAsset] = useState('')
   const [search, setSearch] = useState('')
   const [muted, setMutedState] = useState(isMuted)
 
-  const onNewCritical = useCallback((alert) => {
-    setCritical(alert)
-    playAlarm()
-  }, [])
-  const { alerts, loading, error, acknowledge, resolve } = useAlerts({ onNewCritical })
+  const { alerts, loading, error, acknowledge, resolve } = useAlerts()
 
   const activeCounts = useMemo(() => {
     const counts = { critical: 0, high: 0, medium: 0, low: 0 }
@@ -102,14 +108,13 @@ export default function AlertsCenter() {
 
   const toggleSeverity = (s) => setSeverities((list) => (list.includes(s) ? list.filter((x) => x !== s) : [...list, s]))
   const selected = alerts.find((a) => a.id === selectedId) ?? null
-  const closeDrawer = useCallback(() => setSelectedId(null), [])
-  const dismissCritical = useCallback(() => setCritical(null), [])
+  const closeDrawer = useCallback(() => setSelectedId(null), [setSelectedId])
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-white">Alerts Center</h1>
+          <h1 className="font-display text-2xl font-semibold text-white">Alerts Center</h1>
           <p className="mt-1 text-sm text-slate-400">Live alerts from the anomaly, pipeline and maintenance engines. Updates every 3 seconds.</p>
         </div>
         <button
@@ -260,14 +265,6 @@ export default function AlertsCenter() {
       </div>
 
       <AlertDrawer alert={selected} onClose={closeDrawer} onAck={acknowledge} onResolve={resolve} />
-      <CriticalAlertOverlay
-        alert={critical}
-        onDismiss={dismissCritical}
-        onView={(a) => {
-          setCritical(null)
-          setSelectedId(a.id)
-        }}
-      />
     </div>
   )
 }

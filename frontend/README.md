@@ -1,16 +1,74 @@
-# React + Vite
+# PetroSense AI – Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite 8 + Tailwind v4. Dark "control room" UI for the PetroSense AI plan.
 
-Currently, two official plugins are available:
+## Run
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:5173  (backend expected on http://127.0.0.1:8000)
+npm run lint
+npm run build
+```
 
-## React Compiler
+Copy `.env.example` to `.env.local` if you need to change anything:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Variable | Meaning |
+|---|---|
+| `VITE_API_URL` | Backend origin in production (empty in dev: Vite proxies `/api`, `/health`, `/ws`) |
+| `VITE_WS_URL` | WebSocket origin in production (defaults to `VITE_API_URL`) |
+| `VITE_USE_MOCKS` | `true` = never call the backend; use `src/mocks` and the browser simulator |
+| `VITE_BACKEND_PROXY` | Dev only: proxy target (default `http://127.0.0.1:8000`) |
 
-## Expanding the ESLint configuration
+## Pages
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+| Route | Page | What is on it |
+|---|---|---|
+| `/` | Landing / Login | Particles, glowing logo, typing tagline, "Enter Control Room" zoom, optional sign-in (`POST /api/auth/login`) |
+| `/command-center` | Command Center | Plant health ring, count-up KPI tiles, live alert feed, asset grid with pulsing status dots and sparklines |
+| `/twin` | 3D Digital Twin | react-three-fiber plant, status colours with emissive glow, critical assets pulse, OrbitControls, click → asset drawer, 2D SVG fallback |
+| `/sensors` | Live Sensors | 60 s / 5 min / 10 min streaming ECharts, warning/critical bands, gauges, asset + metric selector, all-assets table |
+| `/anomalies` | Anomaly Center | Score timeline, asset × hour heatmap, filterable table, "Explain with AI" |
+| `/pipeline` | Pipeline Flow | Animated pipes (particle speed = flow), blinking leak marker, pressure profile, inlet/outlet flow balance |
+| `/maintenance` | Predictive Maintenance | RUL countdown ring, failure-probability gauge, SHAP-style "Why?" bars, 7-day schedule |
+| `/energy` | Energy & Forecast | Forecast + confidence band + actuals, peak windows, waste cards, savings counter, top consumers |
+| `/analytics` | Analytics & Reports | 14-day trends, week-over-week compare, correlation heatmap, auto-insights, CSV / PDF export |
+| `/alerts` | Alerts Center | Timeline, filters, acknowledge / resolve, AI explanation (`?alert=<id>` opens one) |
+
+Everywhere: AI Copilot panel, **Demo Mode** panel (bottom left), **Ctrl+K** command menu,
+**TV / Wall mode** (top-bar TV icon: full screen, rotates pages every 20 s, Esc exits),
+critical-alert red glow + alarm sound on any page, skeletons, empty and error states, responsive layout.
+Every page is a lazy chunk; three.js and ECharts load only with the pages that use them.
+
+## Data sources
+
+`src/data/LiveEngine.jsx` picks the source and feeds the shared store (`src/store/live.js`):
+
+- **Backend** (default when `/health` answers): `GET /api/assets` + `WS /ws/live`.
+- **Simulator**: browser simulation of the 8 seeded assets. Used when the backend is offline,
+  when `VITE_USE_MOCKS=true`, or when "Simulator" is picked in Demo Mode.
+
+Endpoints from `docs/api.md` that the backend does not have yet are tried first and, if they
+fail, replaced by **contract-shaped sample data** computed from the live readings
+(`src/data/derive.js`). Cards using it show a **Sample data** badge; with a real endpoint they show **Live API**.
+
+| Endpoint | Status today |
+|---|---|
+| `/api/assets`, `/ws/live`, `/api/alerts` (+ ack / resolve), `/api/demo/*`, `/api/auth/login`, `/api/copilot/*` | real |
+| `/api/anomalies`, `/api/pipeline/status`, `/api/maintenance/predictions`, `/api/forecast/energy`, `/api/analytics/*`, `/api/reports/export` | sample fallback until the owners ship them |
+
+## Demo Mode faults
+
+| Fault | Default asset | Backend mode | Simulator mode |
+|---|---|---|---|
+| Overheating | H-301 | `POST /api/demo/inject-fault` `high_temperature` | simulated |
+| Bearing wear | P-101 | `high_vibration` | simulated |
+| Blockage | PL-1 | `high_pressure` | simulated |
+| Pipeline leak | PL-3 | simulated in the browser (no backend type yet) | simulated |
+| Stuck sensor | C-201 | simulated in the browser | simulated |
+| Energy spike | M-401 | simulated in the browser | simulated |
+
+Faults simulated in the browser also raise alerts in the browser (marked `local`), so the
+detection → alert → critical glow → Copilot flow works for all six. "Reset all" clears them and
+calls `POST /api/demo/reset` for every asset in backend mode.
