@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Asset, Reading, Alert
 from app.db.session import get_db
+from app.services.anomaly_scorer import anomaly_scorer
 
 router = APIRouter(prefix="/api/demo", tags=["demo"])
 
@@ -66,7 +67,7 @@ def inject_fault(
 
     values = fault_values[request.fault_type]
 
-    # Create new sensor reading with simulated fault
+    # Create new sensor reading with simulated fault.
     new_reading = Reading(
         asset_id=asset.id,
         ts=datetime.now(timezone.utc),
@@ -86,7 +87,14 @@ def inject_fault(
     db.add(new_reading)
     db.flush()
 
-    # Alert details based on fault type
+    # Score the newly created reading and add any anomaly
+    # to the same database transaction.
+    anomaly_result = anomaly_scorer.score_and_store(
+        new_reading,
+        db,
+    )
+
+    # Alert details based on fault type.
     alert_details = {
         "high_temperature": {
             "title": "High Temperature Detected",
@@ -113,7 +121,7 @@ def inject_fault(
 
     details = alert_details[request.fault_type]
 
-    # Automatically create alert
+    # Automatically create alert.
     new_alert = Alert(
         asset_id=asset.id,
         severity="high",
@@ -147,6 +155,7 @@ def inject_fault(
         "pressure": new_reading.pressure,
         "vibration": new_reading.vibration,
         "fault_label": new_reading.fault_label,
+        "anomaly_result": anomaly_result,
     }
 
 
@@ -183,6 +192,15 @@ def reset_asset(
     )
 
     db.add(new_reading)
+    db.flush()
+
+    # Update scorer history without saving an anomaly.
+    anomaly_scorer.score_and_store(
+        new_reading,
+        db,
+        store_anomaly=False,
+    )
+
     db.commit()
     db.refresh(new_reading)
 
