@@ -22,8 +22,8 @@ Client demo on **22 Dec 2026**. Rehearsal on **21 Dec at 5 PM**, led by Kuheli. 
 | 3:30 | Demo Mode → **Pipeline leak** on PL-3 | Shivanshu + Biswabandita | PL-3 turns red, the critical alert pops up with a tone, and the email arrives on the phone. |
 | 5:00 | Pipeline Flow: leak position on PL-3 · Anomaly Center: score jump and severity | Pavani | Flow in vs flow out (mass balance) finds the leak and estimates where along the pipe it is. |
 | 6:30 | Copilot: **"What happened at PL-3 and what should we do?"** → acknowledge the alert | Kuheli | See the Copilot section below. |
-| 8:00 | Demo Mode → **Bearing wear** on P-101 → Predictive Maintenance | Nehal | Failure probability rises, RUL counts down, "Why?" shows the reasons, and a recommended action. |
-| 9:30 | Energy & Forecast: next 7 days, peak load warning | Nehal | Know the peak before it happens and shift load to avoid peak tariffs. |
+| 8:00 | Demo Mode → **Bearing wear** on P-101 → Predictive Maintenance | Kuheli | Failure probability rises, RUL counts down, "Why?" shows the reasons, and a recommended action. |
+| 9:30 | Energy & Forecast: next 7 days, peak load warning | Kuheli | Know the peak before it happens and shift load to avoid peak tariffs. |
 | 10:15 | Analytics & Reports: KPIs, trends, energy waste and ₹ savings → download the daily report | Ravali | Uptime, MTBF, MTTR and energy intensity in one place. |
 | 11:15 | Close: value summary, then questions | Kuheli | See the closing lines below. |
 

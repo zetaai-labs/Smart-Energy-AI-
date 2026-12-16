@@ -10,8 +10,8 @@ Copilot will tell the plant manager**. Keep it correct.
 |---|---|---|---|
 | SOP-PL-01 | `pipeline_leak_response.md` | Pipeline leak | Pavani |
 | SOP-PL-02 | `pipeline_blockage_flow_assurance.md` | Pipeline blockage / flow assurance | Pavani |
-| SOP-MT-01 | `bearing_wear_replacement.md` | High vibration / bearing wear | Nehal |
-| SOP-MT-02 | `predictive_maintenance_guide.md` | Failure probability, RUL, maintenance windows | Nehal |
+| SOP-MT-01 | `bearing_wear_replacement.md` | High vibration / bearing wear | Kuheli |
+| SOP-MT-02 | `predictive_maintenance_guide.md` | Failure probability, RUL, maintenance windows | Kuheli |
 | SOP-EN-01 | `energy_spike_and_saving.md` | Energy spike, energy waste, saving | Ravali |
 | SOP-DQ-01 | `sensor_fault_handling.md` | Stuck / faulty sensor, data quality | Ravali |
 | SOP-PU-01 | `pump_operations.md` | P-101, P-102 pumps | Biswabandita |

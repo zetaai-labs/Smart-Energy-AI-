@@ -46,7 +46,7 @@ Six faults can be injected from Demo Mode: pipeline leak (PL-3), blockage (PL-1)
 | `backend/app/db/` | SQLAlchemy models, session, table creation and seeding of the 8 assets | Biswabandita |
 | `backend/app/services/` | Plant helpers, anomaly scorer, pipeline detector, alert logic | Biswabandita, Pavani |
 | `backend/ml/anomaly/` | Isolation Forest and sensor-health checks | Pavani |
-| `backend/ml/maintenance/`, `backend/ml/forecasting/` | XGBoost failure risk, RUL, SHAP reasons; Prophet energy forecast | Nehal |
+| `backend/ml/maintenance/`, `backend/ml/forecasting/` | XGBoost failure risk, RUL, SHAP reasons; Prophet energy forecast | Kuheli |
 | `backend/copilot/` | Knowledge base, retrieval, Gemini agent, guardrails | Kuheli |
 
 On startup the app creates missing tables, seeds the 8 assets and recent readings, and loads the Copilot embedding model in a background thread so the first question is fast.
