@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from dataclasses import asdict
 from datetime import datetime, timezone
 from typing import Iterator
@@ -82,14 +83,32 @@ def _history_messages(history: list[dict] | None):
     return out
 
 
-def _system_prompt(question: str, asset_id: str | None, hits) -> str:
+LIVE_CONTEXT_PROMPT = """
+
+ON-SCREEN DATA ({label}). The operator's dashboard is showing these values right now. For the \
+assets listed here they are the current state: use them instead of get_latest_readings / \
+get_active_alerts (which read the server database and do not see this simulation), quote them \
+with units, and say once that they come from the {label}.
+Readings: {readings}
+Alerts: {alerts}"""
+
+
+def _system_prompt(question: str, asset_id: str | None, hits, live_context: dict | None = None) -> str:
     assets = [asset_id] if asset_id else mentioned_assets(question)
     focus = f"The user is asking about: {', '.join(assets)}.\n" if assets else ""
     context = "\n\n".join(f"[{i}] {h.text}" for i, h in enumerate(hits, 1)) or "(no matching SOP)"
-    return AGENT_PROMPT.format(
+    prompt = AGENT_PROMPT.format(
         now=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"),
         focus=focus, dont_know=rag.DONT_KNOW, context=context,
     )
+    if live_context and (live_context.get("readings") or live_context.get("alerts")):
+        label = "plant simulator" if live_context.get("source") == "simulator" else "Demo Mode fault simulation"
+        prompt += LIVE_CONTEXT_PROMPT.format(
+            label=label,
+            readings=json.dumps(live_context.get("readings") or [], default=str),
+            alerts=json.dumps(live_context.get("alerts") or [], default=str),
+        )
+    return prompt
 
 
 def run_tool(name: str, args: dict) -> dict:
@@ -103,10 +122,15 @@ def run_tool(name: str, args: dict) -> dict:
         return {"error": str(exc)}
 
 
-def retrieval_query(question: str, asset_id: str | None) -> str:
+def retrieval_query(question: str, asset_id: str | None, live_context: dict | None = None) -> str:
     """A question like "What happened at PL-3?" says nothing about the fault, so add the titles of that
     asset's active alerts: a high-pressure alert then finds the blockage SOP, not the leak one."""
     assets = [asset_id] if asset_id else mentioned_assets(question)
+    on_screen = [a for a in (live_context or {}).get("alerts") or []
+                 if not assets or a.get("asset_id") in assets]
+    if on_screen:  # alerts the dashboard is showing (simulation / demo fault)
+        extra = " ".join(f"{a.get('title', '')} {str(a.get('alert_type') or '').replace('_', ' ')}" for a in on_screen[:2])
+        return f"{question} {extra}".strip()
     if len(assets) != 1:
         return question
     try:
@@ -149,11 +173,44 @@ def fallback_answer(question: str, asset_id: str | None, hits, reason: str) -> s
     return "\n".join(lines).strip()
 
 
-def chat_events(question: str, asset_id: str | None = None,
-                history: list[dict] | None = None) -> Iterator[dict]:
-    from copilot.llm import get_llm  # lazy: key checked on first use
+def _stream_round(messages: list, with_tools: bool):
+    """Stream one model round; yields text pieces and returns the final message.
 
-    hits = rag.retrieve(retrieval_query(question, asset_id), asset_id)
+    Gemini's free tier often answers 503 "high demand" or 429. Until this round has
+    streamed any text, such errors move on to the next model in the chain
+    (GEMINI_MODEL, then GEMINI_FALLBACK_MODELS) after a short pause.
+    """
+    from copilot import llm as llm_mod
+
+    chain = llm_mod.model_chain()
+    last_exc: Exception | None = None
+    for attempt, name in enumerate(chain):
+        model = llm_mod.get_llm(name)
+        if with_tools:
+            model = model.bind_tools(tools.TOOLS)
+        final = None
+        emitted = False
+        try:
+            for chunk in model.stream(messages):
+                final = chunk if final is None else final + chunk
+                if chunk.text:
+                    emitted = True
+                    yield chunk.text
+            return final
+        except Exception as exc:
+            last_exc = exc
+            if emitted or not llm_mod.is_transient(exc) or attempt == len(chain) - 1:
+                raise
+            logger.info("Gemini %s unavailable (%s); trying %s", name, _short_reason(exc), chain[attempt + 1])
+            time.sleep(0.6 * (attempt + 1))
+    raise last_exc  # pragma: no cover
+
+
+def chat_events(question: str, asset_id: str | None = None,
+                history: list[dict] | None = None, live_context: dict | None = None) -> Iterator[dict]:
+    """`live_context`: readings / alerts the dashboard shows from its simulator or a Demo
+    Mode fault simulated in the browser (the database does not have them)."""
+    hits = rag.retrieve(retrieval_query(question, asset_id, live_context), asset_id)
     sources = [asdict(s) for s in rag._sources(hits)]
     yield {"type": "sources", "sources": sources}
 
@@ -165,19 +222,20 @@ def chat_events(question: str, asset_id: str | None = None,
         answer_parts.append(rag.DONT_KNOW)
         yield {"type": "token", "text": rag.DONT_KNOW}
     else:
-        messages = [SystemMessage(_system_prompt(question, asset_id, hits)),
+        messages = [SystemMessage(_system_prompt(question, asset_id, hits, live_context)),
                     *_history_messages(history), HumanMessage(question)]
         try:
-            llm = get_llm()
             for round_no in range(MAX_TOOL_ROUNDS + 1):
                 # last round: no tools, so the model must answer with what it has
-                model = llm.bind_tools(tools.TOOLS) if round_no < MAX_TOOL_ROUNDS else llm
-                final = None
-                for chunk in model.stream(messages):
-                    final = chunk if final is None else final + chunk
-                    if chunk.text:
-                        answer_parts.append(chunk.text)
-                        yield {"type": "token", "text": chunk.text}
+                rounds = _stream_round(messages, with_tools=round_no < MAX_TOOL_ROUNDS)
+                while True:
+                    try:
+                        piece = next(rounds)
+                    except StopIteration as stop:
+                        final = stop.value
+                        break
+                    answer_parts.append(piece)
+                    yield {"type": "token", "text": piece}
                 if final is None or not getattr(final, "tool_calls", None):
                     break
                 messages.append(final)
@@ -210,6 +268,8 @@ def _short_reason(exc: Exception) -> str:
         return "GEMINI_API_KEY not set"
     if "429" in text or "RESOURCE_EXHAUSTED" in text or "quota" in text.lower():
         return "Gemini free-tier quota reached"
+    if "503" in text or "high demand" in text.lower() or "UNAVAILABLE" in text:
+        return "Gemini is overloaded right now"
     if "timeout" in text.lower() or "timed out" in text.lower():
         return "Gemini timed out"
     return type(exc).__name__

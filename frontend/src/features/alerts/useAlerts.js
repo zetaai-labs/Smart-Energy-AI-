@@ -1,79 +1,102 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { getJSON, postJSON, USE_MOCKS } from '../../lib/api'
-import { mockAlerts, mockUpdateAlert } from '../../mocks/alerts'
+import { useCallback, useEffect } from 'react'
+import { getJSON, postJSON } from '../../lib/api'
+import { usingMocks } from '../../lib/dataMode'
+import { useAlertStore } from '../../store/alerts'
+import { useLive } from '../../store/live'
+import { localAlerts, mockAlerts, mockUpdateAlert } from '../../mocks/alerts'
 
 const POLL_MS = 3000
+let pollNow = null
 
-// Alerts list with polling (every 3 s, so an injected fault shows up within the 3 s
-// demo target) and ack / resolve actions. When /ws/live starts sending
-// {type: "alert"} events (Day 8), call `refresh()` on them for instant updates.
-export function useAlerts({ onNewCritical } = {}) {
-  const [alerts, setAlerts] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const seenIds = useRef(null) // null until the first load, so old alerts don't ring
-  const onNewCriticalRef = useRef(onNewCritical)
+// Poll right away (e.g. after a browser-simulated fault raised an alert)
+export function pollAlertsNow() {
+  pollNow?.()
+}
+const byNewest = (a, b) => new Date(b.created_at) - new Date(a.created_at)
 
+async function fetchAlerts() {
+  if (usingMocks()) return mockAlerts().sort(byNewest)
+  const remote = await getJSON('/api/alerts')
+  return [...localAlerts(), ...remote].sort(byNewest)
+}
+
+// One poller for the whole app (every 3 s, inside the 3 s demo target). Calls
+// onNewCritical when an open alert appears as critical, or is escalated to critical,
+// after the first load.
+export function useAlertPoller(onNewCritical) {
+  const source = useLive((s) => s.source)
   useEffect(() => {
-    onNewCriticalRef.current = onNewCritical
-  }, [onNewCritical])
-
-  const refresh = useCallback(async () => {
-    try {
-      const data = USE_MOCKS ? mockAlerts() : await getJSON('/api/alerts')
-      if (seenIds.current) {
-        const fresh = data.filter((a) => !seenIds.current.has(a.id) && a.severity === 'critical' && a.status === 'open')
-        if (fresh.length) onNewCriticalRef.current?.(fresh[0])
+    if (source === 'connecting') return
+    let timer
+    let stopped = false
+    let seen = null // id -> severity; null until the first load, so old alerts don't ring
+    const tick = async () => {
+      if (!document.hidden) {
+        try {
+          const data = await fetchAlerts()
+          if (stopped) return
+          if (seen) {
+            const fresh = data.find((a) => a.severity === 'critical' && a.status === 'open' && seen.get(a.id) !== 'critical')
+            if (fresh) onNewCritical?.(fresh)
+          }
+          seen = new Map(data.map((a) => [a.id, a.severity]))
+          useAlertStore.getState().setAlerts(data)
+        } catch (err) {
+          if (!stopped) useAlertStore.getState().setError(err.message || 'Could not load alerts')
+        }
       }
-      seenIds.current = new Set(data.map((a) => a.id))
-      setAlerts(data)
-      setError(null)
-    } catch (err) {
-      setError(err.message || 'Could not load alerts')
+      if (!stopped) timer = setTimeout(tick, POLL_MS)
+    }
+    pollNow = () => {
+      clearTimeout(timer)
+      tick()
+    }
+    tick()
+    return () => {
+      pollNow = null
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [source, onNewCritical])
+}
+
+async function refreshNow() {
+  try {
+    useAlertStore.getState().setAlerts(await fetchAlerts())
+  } catch {
+    /* next poll will retry */
+  }
+}
+
+// Alerts list + ack / resolve actions (reads the shared store).
+export function useAlerts() {
+  const alerts = useAlertStore((s) => s.alerts)
+  const loading = useAlertStore((s) => s.loading)
+  const error = useAlertStore((s) => s.error)
+
+  const acknowledge = useCallback(async (id) => {
+    const alert = useAlertStore.getState().alerts.find((a) => a.id === id)
+    const patch = { status: 'ack', acknowledged_by: 'demo_operator', acknowledged_at: new Date().toISOString() }
+    useAlertStore.getState().patch(id, patch) // optimistic
+    try {
+      if (usingMocks() || alert?.local) mockUpdateAlert(id, patch)
+      else await postJSON(`/api/alerts/${id}/ack`)
     } finally {
-      setLoading(false)
+      refreshNow()
     }
   }, [])
 
-  useEffect(() => {
-    let timer
-    const tick = async () => {
-      if (!document.hidden) await refresh()
-      timer = setTimeout(tick, POLL_MS)
+  const resolve = useCallback(async (id, note) => {
+    const alert = useAlertStore.getState().alerts.find((a) => a.id === id)
+    const patch = { status: 'resolved', resolved_by: 'demo_operator', resolved_at: new Date().toISOString(), resolution_note: note || null }
+    useAlertStore.getState().patch(id, patch)
+    try {
+      if (usingMocks() || alert?.local) mockUpdateAlert(id, patch)
+      else await postJSON(`/api/alerts/${id}/resolve`, { resolution_note: note || null })
+    } finally {
+      refreshNow()
     }
-    tick()
-    return () => clearTimeout(timer)
-  }, [refresh])
+  }, [])
 
-  const patchLocal = (id, patch) => setAlerts((list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a)))
-
-  const acknowledge = useCallback(
-    async (id) => {
-      const patch = { status: 'ack', acknowledged_by: 'demo_operator', acknowledged_at: new Date().toISOString() }
-      patchLocal(id, patch) // optimistic
-      try {
-        if (USE_MOCKS) mockUpdateAlert(id, patch)
-        else await postJSON(`/api/alerts/${id}/ack`)
-      } finally {
-        refresh()
-      }
-    },
-    [refresh],
-  )
-
-  const resolve = useCallback(
-    async (id, note) => {
-      const patch = { status: 'resolved', resolved_by: 'demo_operator', resolved_at: new Date().toISOString(), resolution_note: note || null }
-      patchLocal(id, patch)
-      try {
-        if (USE_MOCKS) mockUpdateAlert(id, patch)
-        else await postJSON(`/api/alerts/${id}/resolve`, { resolution_note: note || null })
-      } finally {
-        refresh()
-      }
-    },
-    [refresh],
-  )
-
-  return { alerts, loading, error, refresh, acknowledge, resolve }
+  return { alerts, loading, error, refresh: refreshNow, acknowledge, resolve }
 }

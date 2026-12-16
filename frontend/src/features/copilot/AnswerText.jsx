@@ -12,7 +12,7 @@ function renderInline(text, sources, keyPrefix) {
         <sup
           key={key}
           title={src ? `${src.doc_id} – ${src.title} › ${src.section}` : 'Source'}
-          className="mx-0.5 cursor-help rounded bg-[#22D3EE]/15 px-1 font-mono text-[10px] text-[#22D3EE]"
+          className="mx-0.5 cursor-help rounded bg-[#6366F1]/15 px-1 font-mono text-[10px] text-[#6366F1]"
         >
           {cite[1]}
         </sup>
@@ -20,7 +20,7 @@ function renderInline(text, sources, keyPrefix) {
     }
     if (part === '(live)') {
       return (
-        <span key={key} className="ml-1 rounded bg-[#10B981]/15 px-1 text-[10px] uppercase tracking-wide text-[#10B981]">
+        <span key={key} className="ml-1 rounded bg-[#12B886]/15 px-1 text-[10px] uppercase tracking-wide text-[#12B886]">
           live
         </span>
       )
@@ -43,7 +43,7 @@ export default function AnswerText({ text, sources }) {
                 const marker = line.match(/^\s*(\d+\.|-)\s/)[1]
                 return (
                   <li key={i} className="flex gap-2">
-                    <span className="font-mono text-[#22D3EE]">{marker === '-' ? '•' : marker}</span>
+                    <span className="font-mono text-[#6366F1]">{marker === '-' ? '•' : marker}</span>
                     <span>{renderInline(line.replace(/^\s*(\d+\.|-)\s/, ''), sources, `${b}-${i}`)}</span>
                   </li>
                 )

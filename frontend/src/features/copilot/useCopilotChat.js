@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getJSON, postSSE, USE_MOCKS } from '../../lib/api'
+import { getJSON, postSSE } from '../../lib/api'
+import { copilotUsesMocks, liveContext } from '../../lib/dataMode'
 import { mockChatStream, mockSuggestions } from '../../mocks/copilot'
 
 let nextId = 1
@@ -18,7 +19,7 @@ export function useCopilotChat() {
   }, [messages])
 
   const refreshSuggestions = useCallback(() => {
-    if (USE_MOCKS) return
+    if (copilotUsesMocks()) return
     getJSON('/api/copilot/suggestions')
       .then((data) => setSuggestions(data.suggestions))
       .catch(() => {}) // keep the defaults
@@ -57,7 +58,9 @@ export function useCopilotChat() {
 
     try {
       const body = { question: text, asset_id: assetId, history, stream: true }
-      if (USE_MOCKS) await mockChatStream(body, onEvent, controller.signal)
+      const context = liveContext(assetId)
+      if (context) body.live_context = context
+      if (copilotUsesMocks()) await mockChatStream(body, onEvent, controller.signal)
       else await postSSE('/api/copilot/chat', body, onEvent, controller.signal)
     } catch (err) {
       if (err.name !== 'AbortError') {

@@ -19,7 +19,7 @@ def hit(score, doc_id="SOP-PL-01"):
 @pytest.fixture()
 def fake_llm(monkeypatch):
     model = FakeListChatModel(responses=["Possible leak on PL-3. 1. Isolate the segment [1]."])
-    monkeypatch.setattr(llm, "get_llm", lambda: model)
+    monkeypatch.setattr(llm, "get_llm", lambda name=None: model)
     return model
 
 
@@ -34,7 +34,7 @@ def test_answer_cites_retrieved_sources(monkeypatch, fake_llm):
 
 def test_off_topic_question_says_dont_know_without_calling_llm(monkeypatch):
     monkeypatch.setattr(store, "search", lambda q, k, asset_id=None: [hit(0.4)])
-    monkeypatch.setattr(llm, "get_llm", lambda: pytest.fail("LLM must not be called"))
+    monkeypatch.setattr(llm, "get_llm", lambda name=None: pytest.fail("LLM must not be called"))
     result = rag.answer("What is the capital of France?")
     assert result.answer == rag.DONT_KNOW
     assert not result.used_llm and result.sources == []
