@@ -15,6 +15,7 @@ from sqlalchemy import delete, func, select
 
 from ml import config
 from ml.features import LAGS_H, METRICS, feature_row, to_frame
+from ml.maintenance import limits
 from ml.maintenance.explain import top_reasons
 from ml.maintenance.recommend import recommend, risk_level
 
@@ -68,20 +69,25 @@ def _window_mean(db, asset_id: str, end, minutes: int = 5) -> dict | None:
 
 
 def live_features(db, asset_id: str):
-    """(feature row, now values, latest reading time) for one machine, or None."""
+    """(feature row, model values, newest raw values, latest reading time) or None.
+
+    The model sees the 5-minute mean (it was trained on hourly means; one noisy reading
+    must not raise an alarm). The safety limits check the newest raw reading, so a
+    sudden fault still shows at once."""
     from app.db.models import Reading
 
     latest = db.scalar(select(Reading).where(Reading.asset_id == asset_id)
                        .order_by(Reading.ts.desc(), Reading.id.desc()).limit(1))
     if latest is None:
         return None
-    now = _values(latest)   # newest reading: a fault shows up at once
+    raw = _values(latest)
+    smooth = _window_mean(db, asset_id, latest.ts) or raw
     past = {}
     for lag, hours in LAGS_H.items():
         values = _window_mean(db, asset_id, latest.ts - timedelta(hours=hours))
         if values:
             past[lag] = values
-    return feature_row(asset_id, now, past), now, latest.ts
+    return feature_row(asset_id, smooth, past), smooth, raw, latest.ts
 
 
 def _aware(ts: datetime) -> datetime:
@@ -93,12 +99,22 @@ def predict_asset(db, asset_id: str, forecast_points: list[dict] | None = None) 
     built = live_features(db, asset_id)
     if built is None:
         return None
-    row, now_values, data_ts = built
+    row, now_values, raw_values, data_ts = built
     x = to_frame([row])
-    prob = float(models["failure"].predict_proba(x)[0, 1])
-    rul = float(np.clip(models["rul"].predict(x)[0], 0, config.RUL_CAP_H))
+    model_prob = float(models["failure"].predict_proba(x)[0, 1])
+    model_rul = float(np.clip(models["rul"].predict(x)[0], 0, config.RUL_CAP_H))
+    # hard safety limits run alongside the model (a sudden fault has no trend to learn from)
+    prob, rul, breached = limits.apply(asset_id, model_prob, model_rul, raw_values)
     risk = risk_level(prob, rul, models["threshold"])
-    reasons = top_reasons(models["failure"], row, now_values, asset_id) if prob >= 0.05 else []
+    reasons = top_reasons(models["failure"], row, now_values, asset_id) if model_prob >= 0.05 else []
+    if breached:  # limit reasons first; feature name keeps the recommendation mapping
+        # shown as the strongest push on the "Why?" chart (SHAP impacts are log-odds)
+        top = max([r["impact"] for r in reasons] + [0.5]) + 0.5
+        limit_reasons = [{"feature": f"{b['metric']}_dev", "impact": round(top, 3), "text": b["text"],
+                          "kind": "safety limit"} for b in breached]
+        seen = {b["metric"] for b in breached}
+        reasons = limit_reasons + [r for r in reasons if r["feature"].rsplit("_", 1)[0] not in seen]
+        reasons = reasons[:3]
     if not reasons:
         reasons = [{"feature": None, "impact": 0.0, "text": "All readings close to normal"}]
     rec = recommend(asset_id, risk, rul if rul < config.RUL_CAP_H else None,
@@ -112,6 +128,9 @@ def predict_asset(db, asset_id: str, forecast_points: list[dict] | None = None) 
         "rul_hours": round(rul, 1),
         "rul_capped": rul >= config.RUL_CAP_H - 0.5,
         "risk": risk,
+        "decided_by": "safety limit" if breached and prob > model_prob else "model",
+        "model_failure_prob": round(model_prob, 4),
+        "limit_breaches": [{k: b[k] for k in ("metric", "level", "value", "limit")} for b in breached],
         "top_reasons": reasons,
         "recommendation": rec,
         "model_version": models["version"],
