@@ -111,9 +111,10 @@ Proposed example:
   "likely_leak_position": "PL-3"
 }
 
+
 ## 7. Evaluation
 
-We evaluate the system using labelled fault data.
+We evaluate the Isolation Forest models using labelled fault data.
 
 We measure the following:
 
@@ -121,14 +122,32 @@ We measure the following:
 
 2. **Recall:** Measures how many actual faults are correctly detected.
 
-3. **Detection Delay:** Measures how much time the system takes to detect a fault after it occurs.
+3. **Detection Delay:** Measures how much time the system takes to detect a fault after it occurs. This has not yet been evaluated.
+
+### Day 3 Evaluation Results
+
+The models were evaluated separately for each asset type using an anomaly score threshold of 60.
+
+| Asset Type | Precision | Recall |
+|---|---:|---:|
+| Compressor | 86.54% | 77.59% |
+| Heat Exchanger | 92.47% | 100.00% |
+| Motor | 86.21% | 100.00% |
+| Pipeline | 73.74% | 98.78% |
+| Pump | 83.78% | 90.84% |
 
 ### Target Goals
 
 - Recall should be above 90%.
 - False alarms should be below 1 per hour.
 
-The system should be tested using labelled faults to check its detection performance.
+### Evaluation Notes
+
+- Heat exchanger, motor, pipeline and pump achieved recall above 90%.
+- Compressor recall is 77.59%, so further improvement is needed.
+- False alarms per hour and detection delay have not yet been evaluated.
+- These are initial offline evaluation results and may require tuning using Ravali's test results.
+
 
 ## 8. Completion Criteria
 
