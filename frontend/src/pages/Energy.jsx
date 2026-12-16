@@ -18,6 +18,10 @@ function ForecastChart({ f, horizonHours }) {
     const band = points.map((p) => [ts(p.ds), +(p.yhat_upper - p.yhat_lower).toFixed(1)])
     const peak = points.reduce((m, p) => (!m || p.yhat > m.yhat ? p : m), null)
     const end = points.length ? ts(points[points.length - 1].ds) : 0
+    // Only measured values from the 48 h before the forecast starts. Older ones (e.g. the
+    // model's training data) left a week-long gap in the chart and are not "measured now".
+    const start = points.length ? ts(points[0].ds) : Infinity
+    const actual = (f.actual ?? []).filter((p) => ts(p.ds) >= start - 48 * 3600_000)
     return {
       grid: { ...GRID, top: 36, left: 56 },
       legend: { ...LEGEND, top: 0, data: ['Actual', 'Forecast', 'Confidence band'] },
@@ -34,17 +38,18 @@ function ForecastChart({ f, horizonHours }) {
           markArea: {
             silent: true,
             itemStyle: { color: 'rgba(250,82,82,0.10)' },
-            data: (f.peak_warnings ?? []).filter((w) => ts(w.start) <= end).map((w) => [{ xAxis: ts(w.start) - 1800_000, name: 'peak' }, { xAxis: ts(w.end) + 1800_000 }]),
-            label: { color: '#E03131', fontSize: 10 },
+            data: (f.peak_warnings ?? []).filter((w) => ts(w.start) <= end).map((w) => [{ xAxis: ts(w.start) - 1800_000 }, { xAxis: ts(w.end) + 1800_000 }]),
+            // no per-window label: windows next to each other made "peakpeak"; the subtitle explains the shading
+            label: { show: false },
           },
           markPoint: peak ? {
             symbol: 'pin', symbolSize: 42, itemStyle: { color: '#FA5252' },
             label: { color: '#fff', fontSize: 9, formatter: () => `${Math.round(peak.yhat)}` },
             data: [{ coord: [ts(peak.ds), peak.yhat], name: 'Peak' }],
           } : undefined,
-          markLine: f.peak_threshold_kw ? { symbol: 'none', silent: true, data: [{ yAxis: f.peak_threshold_kw, lineStyle: { color: '#FA5252', type: 'dotted' }, label: { formatter: 'peak limit', color: '#E03131', fontSize: 10 } }] } : undefined,
+          markLine: f.peak_threshold_kw ? { symbol: 'none', silent: true, data: [{ yAxis: f.peak_threshold_kw, lineStyle: { color: '#FA5252', type: 'dotted' }, label: { formatter: 'peak limit', position: 'insideEndTop', color: '#E03131', fontSize: 10 } }] } : undefined,
         },
-        { type: 'line', name: 'Actual', data: (f.actual ?? []).map((p) => [ts(p.ds), p.y]), symbol: 'none', smooth: 0.3, lineStyle: { color: '#6366F1', width: 2 }, itemStyle: { color: '#6366F1' }, areaStyle: { color: 'rgba(99,102,241,0.07)' } },
+        { type: 'line', name: 'Actual', data: actual.map((p) => [ts(p.ds), p.y]), symbol: 'none', smooth: 0.3, lineStyle: { color: '#6366F1', width: 2 }, itemStyle: { color: '#6366F1' }, areaStyle: { color: 'rgba(99,102,241,0.07)' } },
       ],
     }
   }, [f, horizonHours])
