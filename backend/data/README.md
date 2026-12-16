@@ -4,6 +4,7 @@
 |---|---|---|
 | `history.csv` | 7 days of simulated sensor history, 8 assets, one row per asset every 5 minutes (16,128 rows) with labelled faults | `python scripts/generate_history.py` (Biswabandita) |
 | `raw/` | Original downloaded datasets, unchanged (e.g. the AI4I 2020 predictive maintenance dataset) | each owner |
+| `raw/ai4i2020.csv` | AI4I 2020 Predictive Maintenance dataset, 10,000 rows (Matzka, 2020; UCI Machine Learning Repository, id 601, https://doi.org/10.24432/C5HS5C, licence CC BY 4.0), unchanged | downloaded by Kuheli; used by `ml/maintenance/ai4i_baseline.py` |
 | `processed/` | Cleaned / feature tables made from `raw/` or `history.csv` by notebooks and scripts | each owner |
 
 ## history.csv columns

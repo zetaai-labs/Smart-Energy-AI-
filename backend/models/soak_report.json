@@ -1,0 +1,65 @@
+{
+  "run_at": "2026-12-16T12:53:08+00:00",
+  "simulated_hours": 9,
+  "predictions_per_machine": 54,
+  "seconds": 14.0,
+  "normal_phase": {
+    "P-101": {
+      "max_prob": 0.0004,
+      "min_rul_h": 207.9,
+      "risk_changes": 0,
+      "worst_risk": "low"
+    },
+    "P-102": {
+      "max_prob": 0.0005,
+      "min_rul_h": 210.1,
+      "risk_changes": 0,
+      "worst_risk": "low"
+    },
+    "C-201": {
+      "max_prob": 0.0008,
+      "min_rul_h": 210.1,
+      "risk_changes": 0,
+      "worst_risk": "low"
+    },
+    "H-301": {
+      "max_prob": 0.0045,
+      "min_rul_h": 188.3,
+      "risk_changes": 0,
+      "worst_risk": "low"
+    },
+    "M-401": {
+      "max_prob": 0.0003,
+      "min_rul_h": 210.9,
+      "risk_changes": 0,
+      "worst_risk": "low"
+    }
+  },
+  "fault_phase": {
+    "first_high": {
+      "t_min": 440,
+      "p101_vibration": 5.13,
+      "by": "safety limit"
+    },
+    "first_critical": {
+      "t_min": 490,
+      "p101_vibration": 7.04,
+      "by": "safety limit"
+    },
+    "p101_prob_start_end": [
+      0.0005,
+      0.9
+    ],
+    "others_max_prob": 0.0038
+  },
+  "checks": {
+    "normal_all_low": true,
+    "normal_no_flapping": true,
+    "fault_reaches_critical": true,
+    "critical_by_limit": true,
+    "fault_prob_rises": true,
+    "others_stay_low_during_fault": true
+  },
+  "passed": true,
+  "noise_scale": 1.0
+}

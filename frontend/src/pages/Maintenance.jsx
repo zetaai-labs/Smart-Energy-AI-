@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Bot, CalendarClock, HelpCircle, Wrench } from 'lucide-react'
+import { BadgeCheck, Bot, CalendarClock, HelpCircle, Wrench } from 'lucide-react'
 import EChart from '../components/EChart'
 import { Card, CardHeader, EmptyState, Item, PageHeader, Ring, SourceBadge, Stagger, StatusBadge } from '../components/ui'
 import { METRICS } from '../data/assets'
-import { useMaintenance } from '../data/queries'
+import { useMaintenance, useModelMetrics } from '../data/queries'
 import { openCopilot } from '../features/copilot/copilotBus'
 import { fmtHours } from '../lib/format'
 import { statusColor } from '../lib/severity'
@@ -63,14 +63,18 @@ function FailureGauge({ prob }) {
 }
 
 // SHAP-style bars: what pushes the failure risk up (red) or down (green)
-function WhyBars({ reasons }) {
+function WhyBars({ reasons: raw }) {
+  const reasons = raw.map((r) => ({ ...r, impact: Number(r.impact) || 0 }))
   const max = Math.max(0.01, ...reasons.map((r) => Math.abs(r.impact)))
   return (
     <div className="space-y-2.5">
       {reasons.map((r) => (
         <div key={r.feature ?? r.text}>
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-700">{METRICS[r.feature]?.label ?? (r.feature ? r.feature.replaceAll('_', ' ') : 'Overall')}</span>
+            <span className="text-slate-700">
+              {METRICS[r.feature]?.label ?? (r.feature ? r.feature.replaceAll('_', ' ') : 'Overall')}
+              {r.kind === 'safety limit' && <span className="ml-1.5 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">safety limit</span>}
+            </span>
             <span className="font-mono" style={{ color: r.impact > 0 ? '#FA5252' : '#12B886' }}>{r.impact > 0 ? '+' : ''}{r.impact.toFixed(3)}</span>
           </div>
           <div className="relative mt-1 h-2 rounded-full bg-slate-100">
@@ -154,7 +158,46 @@ function MachineCard({ p, name, active, onClick }) {
   )
 }
 
+const pct = (v, digits = 1) => (v == null ? '–' : `${(v * 100).toFixed(digits)}%`)
+
+function Stat({ label, value, hint }) {
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
+      <p className="text-[11px] uppercase tracking-wider text-slate-500">{label}</p>
+      <p className="mt-0.5 text-lg font-semibold text-slate-900">{value}</p>
+      {hint && <p className="text-[11px] text-slate-500">{hint}</p>}
+    </div>
+  )
+}
+
+// Day 8: model card from GET /api/ml/metrics
+function ModelCard({ m }) {
+  const fm = m.maintenance.failure_model
+  const rf = m.maintenance.compared_with?.random_forest
+  const fc = m.forecast
+  const live = fc.live_check
+  const ai4i = m.ai4i_baseline
+  const ai4iBest = ai4i?.available ? ai4i.models?.[ai4i.best]?.tuned_threshold : null
+  return (
+    <Card>
+      <CardHeader title="Model card" subtitle={`Failure model ${m.maintenance.version} · forecast ${fc.version}`} icon={BadgeCheck} />
+      <div className="grid grid-cols-2 gap-3 p-5 md:grid-cols-3 xl:grid-cols-6">
+        <Stat label="Failure F1" value={fm.f1?.toFixed(3) ?? '–'} hint={`XGBoost${rf ? ` · RF ${rf.f1?.toFixed(3)}` : ''}`} />
+        <Stat label="Precision / recall" value={`${pct(fm.precision, 0)} / ${pct(fm.recall, 0)}`} hint={`threshold ${fm.threshold}`} />
+        <Stat label="ROC AUC" value={fm.roc_auc?.toFixed(3) ?? '–'} hint={fm.events ? `${fm.events.failures_warned}/${fm.events.failures_in_test} test failures warned` : null} />
+        <Stat label="RUL error (MAE)" value={`${m.maintenance.rul_model.mae_h_all} h`} hint={`${m.maintenance.rul_model.mae_h_last_72h} h in the last 72 h`} />
+        <Stat label="Forecast MAPE" value={`${fc.mape_7d_holdout_pct}%`} hint={live?.mape_pct != null ? `live 7 d: ${live.mape_pct}%` : 'on a 7-day holdout'} />
+        <Stat label="AI4I 2020 check" value={ai4iBest ? `F1 ${ai4iBest.f1?.toFixed(3)}` : '–'} hint={ai4iBest ? `public dataset · ${ai4i.best}` : 'not run'} />
+      </div>
+      <p className="px-5 pb-4 text-[11px] text-slate-500">
+        Trained on simulated run-to-failure data ({m.maintenance.training_data?.rows?.toLocaleString()} rows). Hard safety limits from {m.maintenance.safety_limits.source} override the model when a reading crosses a critical limit.
+      </p>
+    </Card>
+  )
+}
+
 export default function Maintenance() {
+  const metrics = useModelMetrics()
   const { data, source, simulatedOverlay } = useMaintenance()
   const assets = useLive((s) => s.assets)
   const predictions = useMemo(
@@ -226,6 +269,8 @@ export default function Maintenance() {
           <div className="mt-3"><Schedule predictions={predictions} onPick={setPicked} /></div>
         </Card>
       </Item>
+
+      {metrics?.maintenance && <Item className="mt-4"><ModelCard m={metrics} /></Item>}
     </Stagger>
   )
 }

@@ -135,3 +135,17 @@ export function useHistoryCompare(periods) {
   })
   return backend && query.data ? { data: query.data, source: 'api', loading: false } : { data: null, source: 'sample', loading: backend && query.isLoading }
 }
+
+// Model card data (versions, F1/AUC, RUL MAE, forecast MAPE). Backend only: no sample.
+export function useModelMetrics() {
+  const backend = useLive((s) => s.source) === 'backend' && !USE_MOCKS
+  const query = useQuery({
+    queryKey: ['ml-metrics'],
+    queryFn: () => getJSON('/api/ml/metrics'),
+    enabled: backend,
+    retry: false,
+    refetchInterval: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  })
+  return backend ? query.data ?? null : null
+}

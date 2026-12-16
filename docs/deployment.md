@@ -105,4 +105,4 @@ After the frontend URL is known, put it in the backend's `CORS_ORIGINS` on Rende
 | Copilot answers start with "AI model unavailable" | `GEMINI_API_KEY` missing or free-tier quota used up. Saved demo answers are shown for the 5 demo questions. |
 | `/api/copilot/status` shows `knowledge_base_ready: false` | Index still building after a fresh disk. Wait 1 minute, or run `python -m copilot.ingest` in the Render shell. |
 | Predictive maintenance returns 503 | Models missing on the disk. Run `python -m ml.maintenance.train` and `python -m ml.forecasting.train` in the Render shell. |
-| Service restarts during build: out of memory | Use at least the `starter` plan (512 MB is tight for PyTorch); `standard` is safer for the demo. |
+| Service restarts: out of memory | Measured 16 Dec: the backend uses about 500 MiB idle (API 65 + ML models 140 + Copilot embedding model 385). The `starter` plan has 512 MB, so use `standard` (2 GB) for the demo and production. See docs/models.md. |
