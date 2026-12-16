@@ -22,7 +22,7 @@ function FaultRow({ type }) {
     <div className={`rounded-xl border p-3  ${activeOn ? 'border-critical/50 bg-critical/10' : 'border-slate-200 bg-slate-50'}`}>
       <div className="flex items-center gap-3">
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50">
-          <Icon size={16} className={activeOn ? 'text-[#B91C1C]' : 'text-blue-600'} />
+          <Icon size={16} className={activeOn ? 'text-[#E03131]' : 'text-indigo-600'} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-slate-900">{fault.label}</p>
@@ -48,7 +48,7 @@ function FaultRow({ type }) {
           {busy ? '…' : 'Inject'}
         </button>
       </div>
-      {activeOn && <p className="mt-2 font-mono text-[11px] text-[#B91C1C]">Running on {activeOn}</p>}
+      {activeOn && <p className="mt-2 font-mono text-[11px] text-[#E03131]">Running on {activeOn}</p>}
     </div>
   )
 }
@@ -66,14 +66,14 @@ export default function DemoPanel() {
     <>
       <button
         onClick={() => setOpen(!open)}
-        className="btn btn-secondary fixed bottom-6 left-6 z-40 shadow-sm lg:left-[17.5rem]"
+        className="btn btn-secondary fixed bottom-6 left-6 z-40 shadow-sm lg:left-[18.5rem]"
       >
         <FlaskConical size={16} />
         Demo Mode
         {faultCount > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 text-[11px] text-white">{faultCount}</span>}
       </button>
       {open && (
-          <div className="fixed bottom-20 left-4 z-50 w-[min(94vw,420px)] rounded-xl border border-slate-200 bg-white p-4 shadow-lg lg:left-[17.5rem]">
+          <div className="fixed bottom-20 left-4 z-50 w-[min(94vw,420px)] glass rounded-[20px] p-4 shadow-xl lg:left-[18.5rem]">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">Demo Mode</h2>

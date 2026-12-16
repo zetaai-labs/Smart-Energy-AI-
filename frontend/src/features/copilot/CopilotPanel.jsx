@@ -29,7 +29,7 @@ function SourceChips({ sources }) {
           title={`${s.title} › ${s.section} (${s.source}, match ${Math.round(s.score * 100)}%)`}
           className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
         >
-          <span className="font-mono text-[#2563EB]">{s.ref}</span>
+          <span className="font-mono text-[#6366F1]">{s.ref}</span>
           <span className="font-medium">{s.doc_id}</span>
           <span className="truncate text-slate-600">{s.section}</span>
         </span>
@@ -43,7 +43,7 @@ function AssistantMessage({ m }) {
   const uniqueTools = [...new Set(m.tools)]
   return (
     <div className="flex gap-3">
-      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
+      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
         <SparkIcon />
       </div>
       <div className="min-w-0 flex-1 text-sm leading-relaxed text-slate-800">
@@ -51,7 +51,7 @@ function AssistantMessage({ m }) {
           <div className="mb-2 flex flex-wrap gap-1.5">
             {uniqueTools.map((t) => (
               <span key={t} className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
+                <span className="h-1.5 w-1.5 rounded-full bg-indigo-600" />
                 {TOOL_LABELS[t] ?? t}
               </span>
             ))}
@@ -62,7 +62,7 @@ function AssistantMessage({ m }) {
         )}
         {m.content && <AnswerText text={m.content} sources={m.sources} />}
         {m.degraded && (
-          <p className="mt-2 text-[11px] text-[#D97706]">Answered without the AI model – live data and SOP text only.</p>
+          <p className="mt-2 text-[11px] text-[#F59F00]">Answered without the AI model – live data and SOP text only.</p>
         )}
         {m.error && <p className="mt-2 rounded-md bg-red-50 px-2 py-1 text-xs text-red-700">{m.error}</p>}
         {!m.streaming && <SourceChips sources={m.sources} />}
@@ -133,7 +133,7 @@ export default function CopilotPanel() {
         className={`fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-xl ${open ? 'translate-x-0' : 'translate-x-full'}`}
       >
         <header className="flex items-center gap-3 border-b border-slate-200 px-5 py-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white">
             <SparkIcon className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
@@ -175,7 +175,7 @@ export default function CopilotPanel() {
           {messages.map((m) =>
             m.role === 'user' ? (
               <div key={m.id} className="flex justify-end">
-                <div className="max-w-[85%] rounded-lg bg-blue-600 px-3.5 py-2 text-sm text-white">
+                <div className="max-w-[85%] rounded-lg bg-indigo-600 px-3.5 py-2 text-sm text-white">
                   {m.assetId && <span className="mr-1.5 rounded bg-white/20 px-1 font-mono text-[10px]">{m.assetId}</span>}
                   {m.content}
                 </div>
@@ -196,7 +196,7 @@ export default function CopilotPanel() {
               </button>
             </div>
           )}
-          <div className="flex items-end gap-2 rounded-lg border border-slate-300 bg-white p-2 focus-within:border-blue-500">
+          <div className="flex items-end gap-2 rounded-lg border border-slate-300 bg-white p-2 focus-within:border-indigo-500">
             <textarea
               ref={inputRef}
               rows={1}

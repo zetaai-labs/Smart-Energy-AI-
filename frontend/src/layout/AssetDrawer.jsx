@@ -28,7 +28,7 @@ function Body({ assetId }) {
     <div className="flex h-full flex-col">
       <div className="flex items-start justify-between border-b border-slate-200 p-5">
         <div>
-          <p className="font-mono text-xs text-blue-600">{asset.id}</p>
+          <p className="font-mono text-xs text-indigo-600">{asset.id}</p>
           <h2 className="text-lg font-semibold text-slate-900">{asset.name}</h2>
           <p className="text-xs text-slate-500">{TYPE_LABEL[asset.asset_type]} · {asset.location}</p>
         </div>
@@ -50,7 +50,7 @@ function Body({ assetId }) {
                 <p>Remaining life: <span className="font-mono text-slate-900">{prediction.rul_capped ? '30 d+' : fmtHours(prediction.rul_hours)}</span></p>
               </div>
             )}
-            {reading?.fault_label && <p className="text-xs text-[#B91C1C]">Fault: {reading.fault_label.replace('_', ' ')}</p>}
+            {reading?.fault_label && <p className="text-xs text-[#E03131]">Fault: {reading.fault_label.replace('_', ' ')}</p>}
           </div>
         </div>
 
@@ -59,7 +59,7 @@ function Body({ assetId }) {
             const level = metricLevel(asset, m, reading[m])
             const c = statusColor(level)
             return (
-              <div key={m} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <div key={m} className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2">
                 <div className="w-24">
                   <p className="text-[11px] text-slate-500">{METRICS[m].label}</p>
                   <p className="font-mono text-sm text-slate-900">
@@ -75,7 +75,7 @@ function Body({ assetId }) {
         </div>
 
         {prediction?.recommendation?.action && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
             <p className="text-[11px] uppercase tracking-wider text-slate-500">Recommended action</p>
             <p className="mt-1 text-sm text-slate-800">{prediction.recommendation.action}</p>
           </div>

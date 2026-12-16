@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { ChartColumn, Download, FileText, Sparkles, TrendingDown, TrendingUp } from 'lucide-react'
+import { Bell, ChartColumn, Download, Droplets, FileText, Sparkles, Timer, TrendingDown, TrendingUp, Zap } from 'lucide-react'
 import EChart from '../components/EChart'
-import { Card, CardHeader, Item, PageHeader, Select, SourceBadge, Stagger } from '../components/ui'
+import { Card, CardHeader, Item, PageHeader, Select, SourceBadge, Stagger, StatCard } from '../components/ui'
 import { METRICS, METRIC_KEYS } from '../data/assets'
 import { correlation, healthScore, TARIFF_INR_PER_KWH } from '../data/derive'
 import { useEnergyInsights, useHistoryCompare, useKpis, useTrends } from '../data/queries'
@@ -24,9 +24,9 @@ function TrendsChart({ points }) {
       { type: 'value', name: 'alerts', ...AXIS, splitLine: { show: false }, nameTextStyle: { color: '#64748B', fontSize: 10 } },
     ],
     series: [
-      { type: 'bar', name: 'Energy (MWh)', data: points.map((p) => +(p.energy_kwh / 1000).toFixed(1)), barWidth: '45%', itemStyle: { borderRadius: [4, 4, 0, 0], color: '#0EA5E9' } },
-      { type: 'line', name: 'Throughput (k m³)', data: points.map((p) => +(p.throughput_m3 / 1000).toFixed(1)), smooth: 0.3, symbolSize: 5, lineStyle: { color: '#2563EB', width: 2 }, itemStyle: { color: '#2563EB' } },
-      { type: 'line', name: 'Alerts', yAxisIndex: 1, data: points.map((p) => p.alerts), step: 'middle', symbol: 'none', lineStyle: { color: '#EA580C', width: 1.5 }, itemStyle: { color: '#EA580C' } },
+      { type: 'bar', name: 'Energy (MWh)', data: points.map((p) => +(p.energy_kwh / 1000).toFixed(1)), barWidth: '45%', itemStyle: { borderRadius: [8, 8, 8, 8], color: '#C7CBFF' } },
+      { type: 'line', name: 'Throughput (k m³)', data: points.map((p) => +(p.throughput_m3 / 1000).toFixed(1)), smooth: 0.3, symbolSize: 5, lineStyle: { color: '#6366F1', width: 2 }, itemStyle: { color: '#6366F1' } },
+      { type: 'line', name: 'Alerts', yAxisIndex: 1, data: points.map((p) => p.alerts), smooth: 0.3, symbol: 'circle', symbolSize: 5, lineStyle: { color: '#FF922B', width: 2 }, itemStyle: { color: '#FF922B' } },
     ],
   }), [points])
   return <EChart option={option} height={300} />
@@ -43,7 +43,7 @@ function CorrelationHeatmap({ history, metrics }) {
       tooltip: { ...TOOLTIP, trigger: 'item', formatter: (p) => `${labels[p.value[1]]} × ${labels[p.value[0]]}: <b>${p.value[2]}</b>` },
       xAxis: { type: 'category', data: labels, ...AXIS },
       yAxis: { type: 'category', data: labels, ...AXIS },
-      visualMap: { min: -1, max: 1, orient: 'horizontal', left: 'center', bottom: 0, itemHeight: 140, itemWidth: 10, textStyle: { color: '#64748B', fontSize: 10 }, inRange: { color: ['#2563EB', '#F8FAFC', '#EA580C'] } },
+      visualMap: { min: -1, max: 1, orient: 'horizontal', left: 'center', bottom: 0, itemHeight: 140, itemWidth: 10, textStyle: { color: '#64748B', fontSize: 10 }, inRange: { color: ['#6366F1', '#F8FAFC', '#FD7E14'] } },
       series: [{ type: 'heatmap', data, label: { show: true, color: '#1E293B', fontSize: 11 }, itemStyle: { borderColor: '#fff', borderWidth: 2, borderRadius: 4 } }],
     }
   }, [history, metrics])
@@ -83,10 +83,10 @@ export default function Analytics() {
   const periodLabel = (p) => (p.start ? `${new Date(p.start).toLocaleDateString([], { day: 'numeric', month: 'short' })} – ${new Date(p.end).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : `${p.days} days`)
 
   const compare = [
-    ['Energy', A.energy_kwh, B.energy_kwh, 'kWh', true],
-    ['Throughput', A.throughput_m3, B.throughput_m3, 'm³', false],
-    ['Alerts', A.alerts, B.alerts, '', true],
-    ['Downtime', A.downtime_h, B.downtime_h, 'h', true],
+    ['Energy', A.energy_kwh, B.energy_kwh, 'kWh', true, Zap, 'indigo'],
+    ['Throughput', A.throughput_m3, B.throughput_m3, 'm³', false, Droplets, 'sky'],
+    ['Alerts', A.alerts, B.alerts, '', true, Bell, 'peach'],
+    ['Downtime', A.downtime_h, B.downtime_h, 'h', true, Timer, 'violet'],
   ]
   const intensityNow = A.energy_kwh / (A.throughput_m3 || 1)
   const intensityPrev = B.energy_kwh / (B.throughput_m3 || 1)
@@ -175,22 +175,23 @@ ${alerts.filter((a) => a.status !== 'resolved').map((a) => `<tr><td>${a.asset_id
       </Item>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {compare.map(([label, a, b, unit, lowerIsBetter]) => {
+        {compare.map(([label, a, b, unit, lowerIsBetter, Icon, tint]) => {
           const c = change(a, b)
           const fromZero = !b && a > 0 // nothing in the earlier period: a % change is meaningless
           const good = fromZero ? !lowerIsBetter : lowerIsBetter ? c <= 0 : c >= 0
-          const Icon = c >= 0 || fromZero ? TrendingUp : TrendingDown
+          const Arrow = c >= 0 || fromZero ? TrendingUp : TrendingDown
           return (
-            <Item key={label}>
-              <Card className="h-full p-4">
-                <p className="text-xs text-slate-600">{label} · {periodLabel(A)}</p>
-                <p className="mt-1 font-mono text-2xl font-semibold text-slate-900">{fmtNum(a, unit === 'h' ? 1 : 0)} <span className="text-xs text-slate-500">{unit}</span></p>
-                <p className="mt-1 flex items-center gap-1 text-xs" style={{ color: good ? '#059669' : '#DC2626' }}>
-                  <Icon size={13} /> {fromZero ? `new (none in the previous period)` : `${c >= 0 ? '+' : ''}${c.toFixed(1)}% vs previous period`}
-                </p>
-                <p className="text-[11px] text-slate-500">{periodLabel(B)}: {fmtNum(b, unit === 'h' ? 1 : 0)} {unit}</p>
-              </Card>
-            </Item>
+            <StatCard
+              key={label}
+              icon={Icon}
+              tint={tint}
+              label={`${label} · ${periodLabel(A)}`}
+              value={fmtNum(a, unit === 'h' ? 1 : 0)}
+              unit={unit}
+              trend={<span className="inline-flex items-center gap-1"><Arrow size={12} />{fromZero ? 'new' : `${c >= 0 ? '+' : ''}${c.toFixed(1)}%`}</span>}
+              trendGood={good}
+              sub={`${periodLabel(B)}: ${fmtNum(b, unit === 'h' ? 1 : 0)} ${unit}${fromZero ? ' (none in the previous period)' : ''}`}
+            />
           )
         })}
       </div>
@@ -208,7 +209,7 @@ ${alerts.filter((a) => a.status !== 'resolved').map((a) => `<tr><td>${a.asset_id
             <ul className="space-y-2.5 p-5">
               {autoInsights.map((t) => (
                 <li key={t} className="flex gap-2.5 text-sm text-slate-700">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" /> {t}
+                  <span className="bubble mt-0.5 h-5 w-5 tint-indigo"><Sparkles size={11} /></span> {t}
                 </li>
               ))}
             </ul>
@@ -244,8 +245,8 @@ ${alerts.filter((a) => a.status !== 'resolved').map((a) => `<tr><td>${a.asset_id
                   xAxis: { type: 'category', data: thisWeek.map((p) => new Date(p.date).toLocaleDateString([], { weekday: 'short' })), ...AXIS },
                   yAxis: { type: 'value', scale: true, ...AXIS },
                   series: [
-                    { type: 'bar', name: 'Earlier', data: lastWeek.map((p) => +(p.energy_kwh / 1000).toFixed(1)), itemStyle: { color: '#CBD5E1', borderRadius: [3, 3, 0, 0] } },
-                    { type: 'bar', name: 'Recent', data: thisWeek.map((p) => +(p.energy_kwh / 1000).toFixed(1)), itemStyle: { color: '#2563EB', borderRadius: [3, 3, 0, 0] } },
+                    { type: 'bar', name: 'Earlier', data: lastWeek.map((p) => +(p.energy_kwh / 1000).toFixed(1)), itemStyle: { color: '#E0E4FF', borderRadius: [8, 8, 8, 8] } },
+                    { type: 'bar', name: 'Recent', data: thisWeek.map((p) => +(p.energy_kwh / 1000).toFixed(1)), itemStyle: { color: '#6366F1', borderRadius: [8, 8, 8, 8] } },
                   ],
                 }}
               />

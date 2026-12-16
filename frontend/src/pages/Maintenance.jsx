@@ -48,7 +48,7 @@ function FailureGauge({ prob }) {
   const option = useMemo(() => ({
     series: [{
       type: 'gauge', min: 0, max: 100, startAngle: 200, endAngle: -20, radius: '100%', center: ['50%', '62%'],
-      axisLine: { lineStyle: { width: 14, color: [[0.25, '#059669'], [0.5, '#D97706'], [0.75, '#EA580C'], [1, '#DC2626']] } },
+      axisLine: { lineStyle: { width: 14, color: [[0.25, '#12B886'], [0.5, '#F59F00'], [0.75, '#FD7E14'], [1, '#FA5252']] } },
       progress: { show: false },
       pointer: { width: 5, length: '58%', itemStyle: { color: '#1E293B' } },
       anchor: { show: true, size: 10, itemStyle: { color: '#1E293B' } },
@@ -71,7 +71,7 @@ function WhyBars({ reasons }) {
         <div key={r.feature ?? r.text}>
           <div className="flex items-center justify-between text-xs">
             <span className="text-slate-700">{METRICS[r.feature]?.label ?? (r.feature ? r.feature.replaceAll('_', ' ') : 'Overall')}</span>
-            <span className="font-mono" style={{ color: r.impact > 0 ? '#DC2626' : '#059669' }}>{r.impact > 0 ? '+' : ''}{r.impact.toFixed(3)}</span>
+            <span className="font-mono" style={{ color: r.impact > 0 ? '#FA5252' : '#12B886' }}>{r.impact > 0 ? '+' : ''}{r.impact.toFixed(3)}</span>
           </div>
           <div className="relative mt-1 h-2 rounded-full bg-slate-100">
             <div
@@ -79,7 +79,7 @@ function WhyBars({ reasons }) {
               style={{
                 width: `${(Math.abs(r.impact) / max) * 50}%`,
                 left: r.impact >= 0 ? '50%' : `${50 - (Math.abs(r.impact) / max) * 50}%`,
-                background: r.impact >= 0 ? '#DC2626' : '#059669',
+                background: r.impact >= 0 ? '#FA5252' : '#12B886',
               }}
             />
             <div className="absolute left-1/2 top-[-2px] h-3 w-px bg-slate-400" />
@@ -139,17 +139,16 @@ function MachineCard({ p, name, active, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`glass flex items-center gap-3 rounded-xl p-3 text-left  hover:bg-slate-100 ${active ? 'ring-1 ring-blue-400' : ''}`}
+      className={`glass flex items-center gap-4 rounded-[20px] p-4 text-left hover:bg-slate-50 ${active ? 'ring-2 ring-indigo-400' : ''}`}
       style={p.risk === 'critical' || p.risk === 'high' ? { borderColor: color } : undefined}
     >
-      <Ring value={Math.min(p.rul_hours, MAX_RUL)} max={MAX_RUL} size={64} stroke={6} color={color}>
-        <span className="font-mono text-[11px] text-slate-900">{p.rul_capped ? '30d+' : fmtHours(p.rul_hours)}</span>
+      <Ring value={Math.min(p.rul_hours, MAX_RUL)} max={MAX_RUL} size={68} stroke={7} color={color} track="#EEF0F6">
+        <span className="text-[11px] font-bold text-slate-900">{p.rul_capped ? '30d+' : fmtHours(p.rul_hours)}</span>
       </Ring>
       <div className="min-w-0">
-        <p className="font-mono text-xs text-blue-600">{p.asset_id}</p>
-        <p className="truncate text-xs text-slate-600">{name}</p>
-        <p className="mt-0.5 font-mono text-lg font-semibold" style={{ color }}>{Math.round(p.failure_prob * 100)}%</p>
-        <p className="text-[10px] uppercase tracking-wider text-slate-500">{p.risk} risk · 24 h</p>
+        <p className="text-xs font-bold text-indigo-600">{p.asset_id}</p>
+        <p className="truncate text-sm font-semibold text-slate-900">{name}</p>
+        <p className="mt-1 flex items-center gap-2"><span className="text-lg font-bold tabular" style={{ color }}>{Math.round(p.failure_prob * 100)}%</span><span className="rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize" style={{ background: `${color}1a`, color }}>{p.risk} risk</span></p>
       </div>
     </button>
   )
@@ -174,7 +173,7 @@ export default function Maintenance() {
     <Stagger>
       <Item>
         <PageHeader title="Predictive Maintenance" subtitle="Failure risk in the next 24 h, remaining useful life (RUL), and why the model thinks so.">
-          {simulatedOverlay && <span className="rounded bg-critical/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-[#B91C1C]">+ simulated fault</span>}
+          {simulatedOverlay && <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-rose-600">+ simulated fault</span>}
           {data.model_version && source === 'api' && <span className="text-[11px] text-slate-500">model {data.model_version}</span>}
           <SourceBadge source={source} />
         </PageHeader>
@@ -198,7 +197,7 @@ export default function Maintenance() {
           <Card className="h-full p-4">
             <p className="text-sm font-semibold text-slate-900">Failure probability</p>
             <FailureGauge prob={p.failure_prob} />
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
               <p className="text-[11px] uppercase tracking-wider text-slate-500">Recommendation · {p.recommendation?.priority}</p>
               <p className="mt-1 text-sm text-slate-900">{p.recommendation?.action}</p>
               {p.recommendation?.sop && <p className="mt-1 text-[11px] text-slate-500">Procedure: {p.recommendation.sop}</p>}

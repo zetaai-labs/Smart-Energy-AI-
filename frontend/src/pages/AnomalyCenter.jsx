@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Radar, Sparkles } from 'lucide-react'
+import { Gauge, Radar, ShieldAlert, Siren, Sparkles } from 'lucide-react'
 import EChart from '../components/EChart'
-import { Card, CardHeader, EmptyState, Item, PageHeader, Select, SourceBadge, Stagger, StatusBadge } from '../components/ui'
+import { Card, CardHeader, EmptyState, Item, PageHeader, Select, SourceBadge, Stagger, StatCard, StatusBadge } from '../components/ui'
 import { anomalyScore, severityFromScore } from '../data/derive'
 import { useAnomalies, useAnomalyHeatmap } from '../data/queries'
 import { openCopilot } from '../features/copilot/copilotBus'
@@ -9,7 +9,7 @@ import { AXIS, GRID, LEGEND, TOOLTIP } from '../lib/chartTheme'
 import { SEVERITY } from '../lib/severity'
 import { useLive, useUi } from '../store/live'
 
-const PALETTE = ['#2563EB', '#0EA5E9', '#7C3AED', '#DB2777', '#059669', '#D97706', '#EA580C', '#64748B']
+const PALETTE = ['#6366F1', '#FF922B', '#7048E8', '#E64980', '#12B886', '#F59F00', '#FD7E14', '#64748B']
 const TYPE_LABEL = {
   leak: 'Leak', overheating: 'Overheating', high_vibration: 'High vibration', pressure_anomaly: 'Pressure anomaly',
   flow_anomaly: 'Flow anomaly', energy_spike: 'Energy spike', stuck_sensor: 'Stuck sensor',
@@ -22,10 +22,10 @@ const HEAT_SCALE = {
   pieces: [
     { lt: 0.45, label: 'normal', color: '#EEF2F6' },
     { gte: 0.45, lt: 0.6, label: 'elevated', color: '#BAE6FD' },
-    { gte: 0.6, lt: 0.7, label: 'low', color: '#0284C7' },
-    { gte: 0.7, lt: 0.8, label: 'medium', color: '#D97706' },
-    { gte: 0.8, lt: 0.9, label: 'high', color: '#EA580C' },
-    { gte: 0.9, label: 'critical', color: '#DC2626' },
+    { gte: 0.6, lt: 0.7, label: 'low', color: '#339AF0' },
+    { gte: 0.7, lt: 0.8, label: 'medium', color: '#F59F00' },
+    { gte: 0.8, lt: 0.9, label: 'high', color: '#FD7E14' },
+    { gte: 0.9, label: 'critical', color: '#FA5252' },
   ],
 }
 
@@ -57,10 +57,10 @@ function ScoreTimeline({ assets, history }) {
     series[0].markArea = {
       silent: true,
       data: [
-        [{ yAxis: 0.6, itemStyle: { color: 'rgba(2,132,199,0.04)' } }, { yAxis: 0.7 }],
-        [{ yAxis: 0.7, itemStyle: { color: 'rgba(217,119,6,0.05)' } }, { yAxis: 0.8 }],
-        [{ yAxis: 0.8, itemStyle: { color: 'rgba(234,88,12,0.07)' } }, { yAxis: 0.9 }],
-        [{ yAxis: 0.9, itemStyle: { color: 'rgba(220,38,38,0.09)' } }, { yAxis: 1 }],
+        [{ yAxis: 0.6, itemStyle: { color: 'rgba(51,154,240,0.04)' } }, { yAxis: 0.7 }],
+        [{ yAxis: 0.7, itemStyle: { color: 'rgba(245,159,0,0.05)' } }, { yAxis: 0.8 }],
+        [{ yAxis: 0.8, itemStyle: { color: 'rgba(253,126,20,0.07)' } }, { yAxis: 0.9 }],
+        [{ yAxis: 0.9, itemStyle: { color: 'rgba(250,82,82,0.09)' } }, { yAxis: 1 }],
       ],
     }
     return {
@@ -133,6 +133,12 @@ export default function AnomalyCenter() {
     .filter((a) => !asset || a.asset_id === asset)
     .filter((a) => !type || a.type === type)
 
+  const all = data.anomalies ?? []
+  const live = all.filter((a) => a.source !== 'stored')
+  const flaggedAssets = new Set(live.map((a) => a.asset_id)).size
+  const critical = live.filter((a) => a.severity === 'critical').length
+  const topScore = live.reduce((m, a) => Math.max(m, a.score ?? 0), 0)
+
   const explain = (a) =>
     openCopilot({
       question: `Explain the ${TYPE_LABEL[a.type] ?? a.type} anomaly on ${a.asset_id} (score ${a.score.toFixed(2)}, severity ${a.severity}). What is the likely cause and what should the operator do?`,
@@ -143,10 +149,17 @@ export default function AnomalyCenter() {
     <Stagger>
       <Item>
         <PageHeader title="Anomaly Center" subtitle="Anomaly score per asset (0 = normal, 1 = far outside normal). Flagged from 0.60: low 0.6, medium 0.7, high 0.8, critical 0.9 or any hard limit crossed.">
-          {simulatedOverlay && <span className="rounded bg-critical/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-[#B91C1C]">+ simulated fault</span>}
+          {simulatedOverlay && <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-rose-600">+ simulated fault</span>}
           <SourceBadge source={source} />
         </PageHeader>
       </Item>
+
+      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard icon={Radar} tint="indigo" label="Anomalies now" value={live.length} sub={`${all.length - live.length} from history`} />
+        <StatCard icon={Siren} tint="rose" label="Critical" value={critical} sub="score 0.9+ or hard limit" trend={critical ? 'Act now' : 'None'} trendGood={!critical} />
+        <StatCard icon={ShieldAlert} tint="amber" label="Assets flagged" value={flaggedAssets} unit={`/ ${assets.length}`} sub="with a live anomaly" />
+        <StatCard icon={Gauge} tint="violet" label="Highest score" value={live.length ? topScore.toFixed(2) : '—'} sub="0 = normal, 1 = far outside" />
+      </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Item>
@@ -207,7 +220,7 @@ export default function AnomalyCenter() {
                 <tbody>
                   {rows.map((a, i) => (
                     <tr key={`${a.asset_id}-${a.type}-${a.detected_at ?? i}-${i}`} className="border-t border-slate-200 hover:bg-slate-50">
-                      <td className="px-5 py-3"><button onClick={() => openAsset(a.asset_id)} className="font-mono text-xs text-blue-600 hover:underline">{a.asset_id}</button></td>
+                      <td className="px-5 py-3"><button onClick={() => openAsset(a.asset_id)} className="font-mono text-xs text-indigo-600 hover:underline">{a.asset_id}</button></td>
                       <td className="px-3 py-3 text-slate-800">
                         {TYPE_LABEL[a.type] ?? a.type}
                         {a.source === 'stored' && <span className="ml-1.5 text-[10px] text-slate-500">history</span>}

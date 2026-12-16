@@ -50,7 +50,7 @@ function Explanation({ alert }) {
   }
   if (state.status === 'loading') {
     return (
-      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4" aria-label="Loading explanation">
+      <div className="space-y-2 rounded-2xl border border-slate-100 bg-slate-50 p-4" aria-label="Loading explanation">
         {[90, 70, 80].map((w) => (
           <div key={w} className="h-3 rounded bg-slate-100" style={{ width: `${w}%` }} />
         ))}
@@ -59,7 +59,7 @@ function Explanation({ alert }) {
   }
   if (state.status === 'error') {
     return (
-      <div className="rounded-xl bg-[#DC2626]/10 p-3 text-sm text-[#B91C1C]">
+      <div className="rounded-xl bg-[#FA5252]/10 p-3 text-sm text-[#E03131]">
         Could not explain this alert: {state.message}{' '}
         <button onClick={() => load()} className="underline">
           Retry
@@ -70,14 +70,14 @@ function Explanation({ alert }) {
 
   const { data } = state
   return (
-    <div className="space-y-4 rounded-xl border border-[#2563EB]/20 bg-[#2563EB]/[0.04] p-4 text-sm">
+    <div className="space-y-4 rounded-xl border border-[#6366F1]/20 bg-[#6366F1]/[0.04] p-4 text-sm">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">AI explanation</span>
+        <span className="text-xs font-semibold uppercase tracking-wider text-[#6366F1]">AI explanation</span>
         <button onClick={() => load(true)} className="btn btn-secondary btn-sm">
           Regenerate
         </button>
       </div>
-      {data.degraded && <p className="text-[11px] text-[#D97706]">{data.note || 'AI model unavailable'} – showing SOP-based guidance.</p>}
+      {data.degraded && <p className="text-[11px] text-[#F59F00]">{data.note || 'AI model unavailable'} – showing SOP-based guidance.</p>}
       <div>
         <h4 className="text-xs font-semibold text-slate-600">Likely cause</h4>
         <div className="mt-1 text-slate-800">
@@ -100,7 +100,7 @@ function Explanation({ alert }) {
         <div className="flex flex-wrap gap-1.5">
           {data.sources.map((s) => (
             <span key={s.ref} title={`${s.title} › ${s.section}`} className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700">
-              <span className="font-mono text-[#2563EB]">{s.ref}</span> {s.doc_id}
+              <span className="font-mono text-[#6366F1]">{s.ref}</span> {s.doc_id}
             </span>
           ))}
         </div>
@@ -157,7 +157,7 @@ export default function AlertDrawer({ alert, onClose, onAck, onResolve }) {
             <div className="flex-1 space-y-5 overflow-y-auto p-5">
               <p className="text-sm text-slate-800">{alert.message}</p>
               {alert.recommended_action && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
                   <p className="text-[11px] uppercase tracking-wider text-slate-500">Recommended action</p>
                   <p className="mt-1 text-sm text-slate-900">{alert.recommended_action}</p>
                 </div>
@@ -201,7 +201,7 @@ export default function AlertDrawer({ alert, onClose, onAck, onResolve }) {
                   onChange={(e) => setNote(e.target.value)}
                   rows={2}
                   placeholder="Resolution note: cause and action taken (saved to the audit log)"
-                  className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#2563EB]/60 focus:outline-none"
+                  className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#6366F1]/60 focus:outline-none"
                 />
                 <div className="flex gap-2">
                   {alert.status === 'open' && (

@@ -1,12 +1,12 @@
 // Severity colours from the design system (plan section 5).
 export const SEVERITY = {
-  critical: { label: 'Critical', color: '#DC2626', rank: 0 },
-  high: { label: 'High', color: '#EA580C', rank: 1 },
-  medium: { label: 'Medium', color: '#D97706', rank: 2 },
-  low: { label: 'Low', color: '#0284C7', rank: 3 },
+  critical: { label: 'Critical', color: '#FA5252', rank: 0 },
+  high: { label: 'High', color: '#FD7E14', rank: 1 },
+  medium: { label: 'Medium', color: '#F59F00', rank: 2 },
+  low: { label: 'Low', color: '#339AF0', rank: 3 },
 }
 
-export const OK_COLOR = '#059669'
+export const OK_COLOR = '#12B886'
 
 export function severityOf(name) {
   return SEVERITY[name] ?? SEVERITY.low

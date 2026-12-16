@@ -9,7 +9,7 @@ import { useLive, useUi } from '../store/live'
 import { NAV } from './nav'
 
 const itemClass =
-  'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-700 data-[selected=true]:bg-blue-50 data-[selected=true]:text-slate-900'
+  'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-700 data-[selected=true]:bg-indigo-50 data-[selected=true]:text-slate-900'
 
 // Ctrl+K / Cmd+K command menu
 export default function CommandMenu() {
@@ -64,7 +64,7 @@ export default function CommandMenu() {
             onSelect={run(() => openCopilot({ question: search.trim() }))}
             className={itemClass}
           >
-            <Bot size={15} className="text-blue-600" /> Ask Copilot: <span className="truncate text-slate-900">“{search.trim()}”</span>
+            <Bot size={15} className="text-indigo-600" /> Ask Copilot: <span className="truncate text-slate-900">“{search.trim()}”</span>
           </Command.Item>
         )}
         <Command.Group heading="Pages" className="text-[11px] text-slate-500 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5">
@@ -77,7 +77,7 @@ export default function CommandMenu() {
         <Command.Group heading="Assets" className="text-[11px] text-slate-500 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5">
           {assets.map((a) => (
             <Command.Item key={a.id} value={`asset ${a.id} ${a.name}`} onSelect={run(() => openAsset(a.id))} className={itemClass}>
-              <span className="w-12 font-mono text-xs text-blue-600">{a.id}</span> {a.name}
+              <span className="w-12 font-mono text-xs text-indigo-600">{a.id}</span> {a.name}
             </Command.Item>
           ))}
         </Command.Group>

@@ -29,10 +29,10 @@ export default function AppLayout() {
   return (
     <div className="app-bg min-h-screen text-slate-800">
       {!tv && <Sidebar />}
-      <div className={tv ? '' : 'lg:pl-64'}>
+      <div className={tv ? '' : 'lg:pl-[17rem]'}>
         {!tv && <TopBar />}
         {!tv && <StaleBanner />}
-        <main className={`mx-auto px-4 pt-6 pb-28 md:px-6 ${tv ? 'max-w-[1800px] text-[1.05rem]' : 'max-w-[1500px]'}`}>
+        <main className={`mx-auto px-4 pt-2 pb-28 md:px-6 ${tv ? 'max-w-[1800px] text-[1.05rem]' : 'max-w-[1500px]'}`}>
           <Suspense fallback={<PageSkeleton />}>
             <Outlet />
           </Suspense>

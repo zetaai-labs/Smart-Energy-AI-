@@ -27,10 +27,10 @@ function StreamChart({ asset, metric, history, windowSec }) {
     max += pad
     const areas = []
     if (t) {
-      areas.push([{ yAxis: t.warn, itemStyle: { color: 'rgba(217,119,6,0.08)' } }, { yAxis: t.crit }])
-      areas.push([{ yAxis: t.crit, itemStyle: { color: 'rgba(220,38,38,0.10)' } }, { yAxis: Math.max(max, t.crit * 1.2) }])
+      areas.push([{ yAxis: t.warn, itemStyle: { color: 'rgba(245,159,0,0.08)' } }, { yAxis: t.crit }])
+      areas.push([{ yAxis: t.crit, itemStyle: { color: 'rgba(250,82,82,0.10)' } }, { yAxis: Math.max(max, t.crit * 1.2) }])
       if (t.lowWarn != null) {
-        areas.push([{ yAxis: t.lowCrit, itemStyle: { color: 'rgba(217,119,6,0.08)' } }, { yAxis: t.lowWarn }])
+        areas.push([{ yAxis: t.lowCrit, itemStyle: { color: 'rgba(245,159,0,0.08)' } }, { yAxis: t.lowWarn }])
       }
     }
     return {
@@ -47,8 +47,8 @@ function StreamChart({ asset, metric, history, windowSec }) {
             silent: true, symbol: 'none',
             data: [
               { yAxis: t.base, lineStyle: { color: '#94A3B8', type: 'dashed' }, label: { formatter: 'normal', color: '#64748B', fontSize: 10 } },
-              { yAxis: t.warn, lineStyle: { color: '#D97706', type: 'dotted' }, label: { formatter: 'warn', color: '#D97706', fontSize: 10 } },
-              { yAxis: t.crit, lineStyle: { color: '#DC2626', type: 'dotted' }, label: { formatter: 'critical', color: '#DC2626', fontSize: 10 } },
+              { yAxis: t.warn, lineStyle: { color: '#F59F00', type: 'dotted' }, label: { formatter: 'warn', color: '#F59F00', fontSize: 10 } },
+              { yAxis: t.crit, lineStyle: { color: '#FA5252', type: 'dotted' }, label: { formatter: 'critical', color: '#FA5252', fontSize: 10 } },
             ],
           } : undefined,
         },
@@ -67,10 +67,10 @@ function GaugeCard({ asset, metric, value }) {
     const k = (v) => (v - min) / (max - min)
     const stops = t
       ? [
-          ...(t.lowCrit != null ? [[k(t.lowCrit), '#DC2626'], [k(t.lowWarn), '#D97706']] : []),
-          [k(t.warn), '#059669'], [k(t.crit), '#D97706'], [1, '#DC2626'],
+          ...(t.lowCrit != null ? [[k(t.lowCrit), '#FA5252'], [k(t.lowWarn), '#F59F00']] : []),
+          [k(t.warn), '#12B886'], [k(t.crit), '#F59F00'], [1, '#FA5252'],
         ]
-      : [[1, '#2563EB']]
+      : [[1, '#6366F1']]
     return {
       series: [{
         type: 'gauge', min: +min.toFixed(1), max: +max.toFixed(1), startAngle: 215, endAngle: -35, radius: '95%', center: ['50%', '58%'],
@@ -182,7 +182,7 @@ export default function LiveSensors() {
             <tbody>
               {assets.map((a) => (
                 <tr key={a.id} onClick={() => update({ asset: a.id, metrics: '' })} className={`cursor-pointer border-t border-slate-200 hover:bg-slate-50 ${a.id === asset.id ? 'bg-cyan/5' : ''}`}>
-                  <td className="px-5 py-2"><span className="flex items-center gap-2"><StatusDot status={assetStatus(a, latest[a.id])} size={6} /><span className="font-mono text-xs text-blue-600">{a.id}</span></span></td>
+                  <td className="px-5 py-2"><span className="flex items-center gap-2"><StatusDot status={assetStatus(a, latest[a.id])} size={6} /><span className="font-mono text-xs text-indigo-600">{a.id}</span></span></td>
                   {METRIC_KEYS.map((m) => {
                     const v = latest[a.id]?.[m]
                     const level = metricLevel(a, m, v)

@@ -17,9 +17,9 @@ const STATUS_TABS = [
 
 function StatusBadge({ status }) {
   const styles = {
-    open: 'bg-[#DC2626]/15 text-[#B91C1C]',
-    ack: 'bg-[#D97706]/15 text-[#B45309]',
-    resolved: 'bg-[#059669]/15 text-[#047857]',
+    open: 'bg-[#FA5252]/15 text-[#E03131]',
+    ack: 'bg-[#F59F00]/15 text-[#E67700]',
+    resolved: 'bg-[#12B886]/15 text-[#0CA678]',
   }
   return (
     <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${styles[status] ?? 'bg-slate-100 text-slate-700'}`}>
@@ -28,21 +28,20 @@ function StatusBadge({ status }) {
   )
 }
 
+const SEV_TINT = { critical: 'tint-rose', high: 'tint-peach', medium: 'tint-amber', low: 'tint-sky' }
+
 function SummaryTile({ sevKey, count, active, onClick }) {
   const sev = SEVERITY[sevKey]
   return (
     <button
       onClick={onClick}
-      className={`rounded-xl border bg-white p-4 text-left hover:bg-slate-50 ${active ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200'}`}
+      className={`glass flex items-center gap-4 rounded-[20px] p-5 text-left hover:bg-slate-50 ${active ? 'ring-2 ring-indigo-400' : ''}`}
     >
-      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-slate-600">
-        <span className="h-2 w-2 rounded-full" style={{ background: sev.color }} />
-        {sev.label}
-      </div>
-      <div className="mt-2 text-3xl font-semibold tabular" style={{ color: count > 0 ? sev.color : '#64748B' }}>
-        {count}
-      </div>
-      <div className="text-[11px] text-slate-500">active</div>
+      <span className={`bubble h-12 w-12 text-lg font-bold ${SEV_TINT[sevKey]}`}>{count}</span>
+      <span>
+        <span className="block text-sm font-semibold text-slate-900">{sev.label}</span>
+        <span className="block text-xs text-slate-500">{count === 1 ? 'active alert' : 'active alerts'}</span>
+      </span>
     </button>
   )
 }
@@ -140,13 +139,13 @@ export default function AlertsCenter() {
         ))}
       </div>
 
-      <div className="glass mt-6 flex flex-wrap items-center gap-3 rounded-xl p-3">
-        <div className="flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+      <div className="glass mt-6 flex flex-wrap items-center gap-3 rounded-[20px] p-3">
+        <div className="flex rounded-full bg-slate-100 p-1">
           {STATUS_TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setStatusTab(t.id)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${statusTab === t.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`rounded-full px-4 py-1.5 text-sm font-semibold ${statusTab === t.id ? 'bg-indigo-500 text-white' : 'text-slate-500 hover:text-slate-900'}`}
             >
               {t.label}
             </button>
@@ -188,7 +187,7 @@ export default function AlertsCenter() {
 
       <div className="mt-6">
         {error && (
-          <div className="mb-4 rounded-xl border border-[#DC2626]/30 bg-[#DC2626]/10 p-3 text-sm text-[#B91C1C]">
+          <div className="mb-4 rounded-xl border border-[#FA5252]/30 bg-[#FA5252]/10 p-3 text-sm text-[#E03131]">
             Can't reach the backend ({error}). Retrying every 3 s…
           </div>
         )}
@@ -213,7 +212,7 @@ export default function AlertsCenter() {
                     return (
                       <li key={a.id} className="relative">
                         <span
-                          className="absolute -left-[31px] top-5 h-3 w-3 rounded-full ring-4 ring-[#F4F6F9]"
+                          className="absolute -left-[31px] top-5 h-3 w-3 rounded-full ring-4 ring-[#F3F4F9]"
                           style={{ background: a.status === 'resolved' ? '#94A3B8' : sev.color }}
                         />
                         <div
@@ -221,7 +220,7 @@ export default function AlertsCenter() {
                           tabIndex={0}
                           onClick={() => setSelectedId(a.id)}
                           onKeyDown={(e) => e.key === 'Enter' && setSelectedId(a.id)}
-                          className={`group flex cursor-pointer flex-wrap items-start gap-4 rounded-xl border border-l-4 bg-white p-4 hover:bg-slate-50 ${selectedId === a.id ? 'border-blue-400' : 'border-slate-200'} ${a.status === 'resolved' ? 'opacity-60' : ''}`}
+                          className={`group flex cursor-pointer flex-wrap items-start gap-4 rounded-2xl border border-l-4 bg-white p-4 shadow-[0_6px_24px_-14px_rgba(30,34,57,0.15)] hover:bg-slate-50 ${selectedId === a.id ? 'border-indigo-400' : 'border-slate-200'} ${a.status === 'resolved' ? 'opacity-60' : ''}`}
                           style={{ borderLeftColor: sev.color }}
                         >
                           <div className="min-w-0 flex-1">

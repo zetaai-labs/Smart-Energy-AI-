@@ -1,36 +1,23 @@
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Activity, Bell, Gauge, HeartPulse, IndianRupee, Leaf, Zap } from 'lucide-react'
-import { Card, CardHeader, CountUp, EmptyState, Item, PageHeader, Ring, SourceBadge, Sparkline, Stagger, StatusBadge, StatusDot } from '../components/ui'
-import { METRICS, TYPE_LABEL } from '../data/assets'
+import { Activity, Bell, CalendarClock, Gauge, HeartPulse, IndianRupee, Leaf, PieChart, Sparkles, Timer, Zap } from 'lucide-react'
+import EChart from '../components/EChart'
+import { Card, CardHeader, EmptyState, PageHeader, Ring, SourceBadge, Sparkline, StatCard, StatusBadge, StatusDot } from '../components/ui'
+import { assetById, METRICS, TYPE_LABEL } from '../data/assets'
 import { assetStatus, healthScore, plantHealth } from '../data/derive'
-import { useKpis } from '../data/queries'
+import { useKpis, useMaintenance } from '../data/queries'
 import { timeAgo } from '../features/alerts/timeFormat'
-import { fmtNum } from '../lib/format'
+import { openCopilot } from '../features/copilot/copilotBus'
+import { AXIS, GRID, TOOLTIP } from '../lib/chartTheme'
+import { fmtHours, fmtInr, fmtNum } from '../lib/format'
 import { severityOf, statusColor } from '../lib/severity'
 import { useAlertStore } from '../store/alerts'
 import { useLive, useUi } from '../store/live'
 
 const KEY_METRIC = { pump: 'vibration', compressor: 'power_kw', heat_exchanger: 'temperature', motor: 'power_kw', pipeline: 'flow_rate' }
 const EMPTY = []
-
-function KpiTile({ icon: Icon, label, value, digits = 0, unit, prefix, trend, color = '#2563EB', spark }) {
-  return (
-    <Card className="relative overflow-hidden p-4">
-      <div className="flex items-center gap-2 text-xs text-slate-600">
-        <Icon size={14} style={{ color }} />
-        {label}
-      </div>
-      <p className="mt-2 font-mono text-2xl font-semibold text-slate-900 md:text-3xl">
-        {prefix}
-        <CountUp value={value} digits={digits} />
-        {unit && <span className="ml-1 text-sm font-normal text-slate-500">{unit}</span>}
-      </p>
-      {trend && <p className="mt-0.5 text-[11px] text-slate-500">{trend}</p>}
-      {spark && <div className="absolute bottom-0 right-0 opacity-70"><Sparkline values={spark} color={color} width={110} height={36} /></div>}
-    </Card>
-  )
-}
+const healthColor = (h) => (h == null ? '#8A8FA8' : h >= 85 ? '#12B886' : h >= 65 ? '#F59F00' : '#FA5252')
+const QUICK_QUESTIONS = ['Which machine is most likely to fail next?', 'Where is energy being wasted right now?', 'Summarise the active alerts']
 
 function AssetCard({ asset }) {
   const reading = useLive((s) => s.latest[asset.id])
@@ -43,61 +30,154 @@ function AssetCard({ asset }) {
   return (
     <button
       onClick={() => openAsset(asset.id)}
-      className="glass rounded-xl p-4 text-left hover:bg-slate-50"
-      style={status !== 'ok' ? { borderColor: color } : undefined}
+      className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4 text-left hover:border-indigo-200 hover:bg-white"
+      style={status !== 'ok' ? { borderColor: color, background: `${color}0d` } : undefined}
     >
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-2">
-          <StatusDot status={status} pulse />
-          <span className="font-mono text-xs text-blue-600">{asset.id}</span>
+        <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-indigo-600 ring-1 ring-slate-200">{asset.id}</span>
+        <span className="flex items-center gap-1 text-xs font-semibold" style={{ color: healthColor(health) }}>
+          <HeartPulse size={12} /> {health ?? '—'}
         </span>
-        <span className="font-mono text-sm" style={{ color: health >= 85 ? '#059669' : health >= 65 ? '#D97706' : '#DC2626' }}>{health ?? '—'}</span>
       </div>
-      <p className="mt-1 truncate text-sm font-medium text-slate-900">{asset.name}</p>
-      <p className="text-[11px] text-slate-500">{TYPE_LABEL[asset.asset_type]}</p>
+      <p className="mt-2 truncate text-sm font-semibold text-slate-900">{asset.name}</p>
+      <p className="flex items-center gap-1.5 text-[11px] text-slate-500"><StatusDot status={status} size={6} /> {TYPE_LABEL[asset.asset_type]}</p>
       <div className="mt-3 flex items-end justify-between gap-2">
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-slate-500">{METRICS[metric].short}</p>
-          <p className="font-mono text-sm text-slate-900">
-            {fmtNum(reading?.[metric], METRICS[metric].digits)} <span className="text-[10px] text-slate-500">{METRICS[metric].unit}</span>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{METRICS[metric].short}</p>
+          <p className="text-sm font-bold text-slate-900 tabular">
+            {fmtNum(reading?.[metric], METRICS[metric].digits)} <span className="text-[10px] font-medium text-slate-400">{METRICS[metric].unit}</span>
           </p>
         </div>
-        <Sparkline values={history.slice(-40).map((r) => r[metric])} color={color} width={96} height={30} />
+        <Sparkline values={history.slice(-40).map((r) => r[metric])} color={status === 'ok' ? '#6366F1' : color} width={90} height={30} />
       </div>
     </button>
+  )
+}
+
+// Live plant power (sum of all assets) over the last minutes: the "activity" chart
+function PowerChart({ assets, history }) {
+  const option = useMemo(() => {
+    const powered = assets.filter((a) => a.baseline?.power_kw != null)
+    const n = Math.min(...powered.map((a) => history[a.id]?.length ?? 0))
+    const len = Number.isFinite(n) ? Math.min(n, 120) : 0
+    const data = Array.from({ length: len }, (_, i) => {
+      const ts = history[powered[0].id][history[powered[0].id].length - len + i]?.ts
+      const kw = powered.reduce((s, a) => s + (history[a.id][history[a.id].length - len + i]?.power_kw ?? 0), 0)
+      return [ts, Math.round(kw)]
+    })
+    return {
+      grid: { ...GRID, left: 52, top: 16 },
+      tooltip: { ...TOOLTIP, valueFormatter: (v) => `${fmtNum(v)} kW` },
+      xAxis: { type: 'time', ...AXIS, splitLine: { show: false } },
+      yAxis: { type: 'value', scale: true, ...AXIS },
+      series: [{
+        type: 'line', data, smooth: 0.35, symbol: 'none',
+        lineStyle: { width: 3, color: '#6366F1' },
+        areaStyle: { color: '#6366F1', opacity: 0.08 },
+      }],
+    }
+  }, [assets, history])
+  return <EChart option={option} height={230} />
+}
+
+function StatusDonut({ counts }) {
+  const total = counts.ok + counts.warn + counts.crit
+  const option = useMemo(() => ({
+    tooltip: { trigger: 'item', backgroundColor: '#fff', borderColor: '#EEF0F6', textStyle: { color: '#1E2239' } },
+    series: [{
+      type: 'pie', radius: ['62%', '86%'], center: ['50%', '50%'], avoidLabelOverlap: true, label: { show: false },
+      itemStyle: { borderColor: '#fff', borderWidth: 3, borderRadius: 8 },
+      data: [
+        { name: 'Normal', value: counts.ok, itemStyle: { color: '#20C997' } },
+        { name: 'Warning', value: counts.warn, itemStyle: { color: '#FCC419' } },
+        { name: 'Critical', value: counts.crit, itemStyle: { color: '#FA5252' } },
+      ],
+    }],
+  }), [counts])
+  return (
+    <div className="relative">
+      <EChart option={option} height={170} />
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-2xl font-bold text-slate-900">{total}</span>
+        <span className="text-[11px] text-slate-500">assets</span>
+      </div>
+    </div>
+  )
+}
+
+function UpcomingMaintenance() {
+  const { data } = useMaintenance()
+  const openAsset = useUi((s) => s.openAsset)
+  const list = [...(data?.predictions ?? [])].sort((a, b) => b.failure_prob - a.failure_prob).slice(0, 4)
+  const tint = { critical: 'tint-rose', high: 'tint-peach', medium: 'tint-amber', low: 'tint-mint' }
+  return (
+    <Card>
+      <CardHeader title="Upcoming maintenance" icon={CalendarClock} right={<Link to="/maintenance" className="text-xs font-semibold text-indigo-600 hover:underline">See all</Link>} />
+      <div className="space-y-2 p-4">
+        {!list.length && <EmptyState title="No predictions yet" />}
+        {list.map((p) => (
+          <button key={p.asset_id} onClick={() => openAsset(p.asset_id)} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left hover:bg-slate-50">
+            <span className={`bubble h-10 w-10 text-[11px] font-bold ${tint[p.risk] ?? 'tint-indigo'}`}>{p.asset_id}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-slate-900">{assetById(p.asset_id)?.name ?? p.asset_id}</span>
+              <span className="block truncate text-xs text-slate-500">{p.recommendation?.action ?? 'Routine maintenance'}</span>
+            </span>
+            <span className="text-right">
+              <span className="block text-sm font-bold text-slate-900 tabular">{Math.round(p.failure_prob * 100)}%</span>
+              <span className="block text-[11px] text-slate-400">{p.rul_capped ? '30 d+' : fmtHours(p.rul_hours)}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </Card>
   )
 }
 
 function AlertFeed() {
   const alerts = useAlertStore((s) => s.alerts)
   const navigate = useNavigate()
-  const recent = alerts.filter((a) => a.status !== 'resolved').slice(0, 7)
+  const recent = alerts.filter((a) => a.status !== 'resolved').slice(0, 5)
   return (
-    <Card className="flex flex-col">
-      <CardHeader title="Live alert feed" icon={Bell} right={<Link to="/alerts" className="text-xs text-blue-600 hover:underline">All alerts</Link>} />
-      <div className="flex-1 space-y-1.5 p-3">
+    <Card>
+      <CardHeader title="Live alerts" icon={Bell} right={<Link to="/alerts" className="text-xs font-semibold text-indigo-600 hover:underline">All alerts</Link>} />
+      <div className="space-y-1 p-3">
         {!recent.length && <EmptyState title="No active alerts">All assets within normal limits.</EmptyState>}
         {recent.map((a) => {
           const sev = severityOf(a.severity)
           return (
-            <button
-              key={a.id}
-              onClick={() => navigate(`/alerts?alert=${a.id}`)}
-              className="flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-slate-50"
-            >
-              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: sev.color }} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-slate-900">
-                  <span className="font-mono text-xs text-slate-600">{a.asset_id}</span> · {a.title}
-                </p>
-                <p className="truncate text-xs text-slate-500">{a.message}</p>
-              </div>
-              <span className="shrink-0 text-[11px] text-slate-500">{timeAgo(a.created_at)}</span>
+            <button key={a.id} onClick={() => navigate(`/alerts?alert=${a.id}`)} className="flex w-full items-start gap-3 rounded-2xl px-2.5 py-2 text-left hover:bg-slate-50">
+              <span className="mt-1 h-8 w-1.5 shrink-0 rounded-full" style={{ background: sev.color }} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-slate-900">{a.asset_id} · {a.title}</span>
+                <span className="block truncate text-xs text-slate-500">{a.message}</span>
+              </span>
+              <span className="shrink-0 text-[11px] text-slate-400">{timeAgo(a.created_at)}</span>
             </button>
           )
         })}
       </div>
     </Card>
+  )
+}
+
+function CopilotCard() {
+  return (
+    <div className="rounded-[20px] bg-indigo-500 p-5 text-white shadow-[0_18px_40px_-20px_rgba(99,102,241,0.9)]">
+      <div className="flex items-center gap-3">
+        <span className="bubble h-10 w-10 bg-white/20"><Sparkles size={18} /></span>
+        <div>
+          <p className="font-semibold">AI Copilot</p>
+          <p className="text-xs text-indigo-100">Answers with live numbers and SOP sources</p>
+        </div>
+      </div>
+      <div className="mt-4 space-y-2">
+        {QUICK_QUESTIONS.map((q) => (
+          <button key={q} onClick={() => openCopilot({ question: q })} className="block w-full rounded-xl bg-white/15 px-3 py-2 text-left text-xs font-medium hover:bg-white/25">
+            {q}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -109,75 +189,95 @@ export default function CommandCenter() {
   const { data: kpis, source } = useKpis()
   const health = plantHealth(assets, latest)
   const statuses = assets.map((a) => assetStatus(a, latest[a.id]))
-  const counts = { ok: statuses.filter((s) => s === 'ok').length, warn: statuses.filter((s) => s === 'medium' || s === 'high').length, crit: statuses.filter((s) => s === 'critical').length }
+  const counts = {
+    ok: statuses.filter((s) => s === 'ok' || s === 'low').length,
+    warn: statuses.filter((s) => s === 'medium' || s === 'high').length,
+    crit: statuses.filter((s) => s === 'critical').length,
+  }
   const activeAlerts = alerts.filter((a) => a.status !== 'resolved').length
   const criticalOpen = alerts.filter((a) => a.status === 'open' && a.severity === 'critical').length
-
-  const powerSeries = useMemo(() => {
+  const powerSpark = useMemo(() => {
     const powered = assets.filter((a) => a.baseline?.power_kw != null)
-    const n = Math.min(...powered.map((a) => history[a.id]?.length ?? 0))
+    const n = Math.min(...powered.map((a) => history[a.id]?.length ?? 0), 40)
     if (!Number.isFinite(n) || n < 2) return []
-    return Array.from({ length: Math.min(n, 60) }, (_, i) =>
-      powered.reduce((s, a) => s + (history[a.id][history[a.id].length - Math.min(n, 60) + i]?.power_kw ?? 0), 0),
-    )
+    return Array.from({ length: n }, (_, i) => powered.reduce((s, a) => s + (history[a.id][history[a.id].length - n + i]?.power_kw ?? 0), 0))
   }, [assets, history])
 
-  const ringColor = health == null ? '#64748B' : health >= 85 ? '#059669' : health >= 65 ? '#D97706' : '#DC2626'
-
   return (
-    <Stagger>
-      <Item>
-        <PageHeader title="Command Center" subtitle="Whole plant at a glance: health, energy, cost and the alerts that need you now.">
-          <SourceBadge source={source} />
-        </PageHeader>
-      </Item>
+    <div>
+      <PageHeader title="Command Center" subtitle="Whole plant at a glance: health, energy, cost and the alerts that need you now.">
+        <SourceBadge source={source} />
+      </PageHeader>
 
-      <div className="grid gap-4 xl:grid-cols-[320px_1fr]">
-        <Item>
-          <Card className="flex h-full flex-col items-center justify-center gap-4 p-6" glow={criticalOpen ? '#DC2626' : undefined}>
-            <p className="text-sm font-medium text-slate-600">Plant health score</p>
-            <Ring value={health} size={190} stroke={14} color={ringColor}>
-              <span className="font-mono text-5xl font-semibold text-slate-900"><CountUp value={health} /></span>
-              <span className="text-xs text-slate-500">of 100</span>
-            </Ring>
-            <div className="flex gap-4 text-xs">
-              <span className="flex items-center gap-1.5"><StatusDot status="ok" /> {counts.ok} normal</span>
-              <span className="flex items-center gap-1.5"><StatusDot status="medium" /> {counts.warn} warning</span>
-              <span className="flex items-center gap-1.5"><StatusDot status="critical" /> {counts.crit} critical</span>
-            </div>
+      <div className="grid gap-5 xl:grid-cols-[1fr_330px]">
+        {/* main column */}
+        <div className="min-w-0 space-y-5">
+          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+            <StatCard icon={Bell} tint={criticalOpen ? 'rose' : 'amber'} label="Active alerts" value={activeAlerts}
+              sub={criticalOpen ? `${criticalOpen} critical open` : 'none critical'} trend={criticalOpen ? 'Action' : 'OK'} trendGood={!criticalOpen} />
+            <StatCard icon={Zap} tint="indigo" label="Power now" value={fmtNum(kpis.power_kw)} unit="kW" sub="all assets, live"
+              right={<Sparkline values={powerSpark} color="#6366F1" width={70} height={26} fill={false} />} />
+            <StatCard icon={IndianRupee} tint="peach" label="Energy cost / day" value={fmtInr(kpis.cost_inr_per_day)} sub="at ₹8.5 per kWh" />
+            <StatCard icon={HeartPulse} tint="mint" label="Plant uptime" value={fmtNum(kpis.uptime_pct, 1)} unit="%" sub="last 30 days" />
+          </div>
+
+          <Card>
+            <CardHeader title="Plant power" subtitle="Total load of all assets, live (last 2 minutes)" icon={Activity}
+              right={<span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-600">{fmtNum(kpis.power_kw)} kW now</span>} />
+            <div className="px-3 pb-2"><PowerChart assets={assets} history={history} /></div>
           </Card>
-        </Item>
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-          <Item><KpiTile icon={Bell} label="Active alerts" value={activeAlerts} color={criticalOpen ? '#DC2626' : '#D97706'} trend={criticalOpen ? `${criticalOpen} critical open` : 'none critical'} /></Item>
-          <Item><KpiTile icon={Zap} label="Power now" value={kpis.power_kw} unit="kW" spark={powerSeries} trend="all assets, live" /></Item>
-          <Item><KpiTile icon={IndianRupee} label="Energy cost / day" value={kpis.cost_inr_per_day} prefix="₹" color="#0EA5E9" trend="at ₹8.5 / kWh" /></Item>
-          <Item><KpiTile icon={HeartPulse} label="Plant uptime" value={kpis.uptime_pct} digits={1} unit="%" color="#059669" trend="last 30 days" /></Item>
-          <Item><KpiTile icon={Leaf} label="Energy intensity" value={kpis.energy_intensity_kwh_per_m3} digits={3} unit="kWh/m³" color="#059669" trend="per m³ moved" /></Item>
-          <Item><KpiTile icon={Gauge} label="MTBF / MTTR" value={kpis.mtbf_hours} unit={`h / ${kpis.mttr_hours ?? '—'} h`} color="#0284C7" trend="mean time between failures / to repair" /></Item>
-        </div>
-      </div>
-
-      <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_400px]">
-        <Item>
-          <Card className="p-4">
-            <div className="mb-3 flex items-center justify-between px-1">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><Activity size={15} className="text-blue-600" /> Assets</h3>
-              <span className="text-xs text-slate-500">Click an asset for details</span>
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+          <Card>
+            <CardHeader title="Assets" subtitle="Click an asset for live details" icon={Gauge}
+              right={<div className="flex flex-wrap justify-end gap-1.5">{assets.filter((a, i) => statuses[i] !== 'ok').map((a) => (
+                <StatusBadge key={a.id} status={assetStatus(a, latest[a.id])} label={`${a.id} needs attention`} />
+              ))}</div>} />
+            <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {assets.map((a) => <AssetCard key={a.id} asset={a} />)}
             </div>
           </Card>
-        </Item>
-        <Item><AlertFeed /></Item>
-      </div>
+        </div>
 
-      <Item className="mt-4 flex flex-wrap gap-2 text-xs text-slate-500">
-        {assets.filter((a, i) => statuses[i] !== 'ok').map((a) => (
-          <StatusBadge key={a.id} status={assetStatus(a, latest[a.id])} label={`${a.id} needs attention`} />
-        ))}
-      </Item>
-    </Stagger>
+        {/* right column */}
+        <div className="grid content-start gap-5 md:grid-cols-2 xl:grid-cols-1">
+          <Card className="flex flex-col items-center p-5" glow={criticalOpen ? '#FA5252' : undefined}>
+            <p className="self-start text-[15px] font-semibold text-slate-900">Plant health</p>
+            <div className="my-3">
+              <Ring value={health} size={150} stroke={14} color={healthColor(health)} track="#EEF0F6">
+                <span className="text-4xl font-bold text-slate-900 tabular">{health ?? '—'}</span>
+                <span className="text-xs text-slate-500">of 100</span>
+              </Ring>
+            </div>
+            <div className="grid w-full grid-cols-2 gap-2">
+              <div className="rounded-2xl tint-sky p-3">
+                <p className="flex items-center gap-1 text-[11px] font-semibold"><Leaf size={12} /> Intensity</p>
+                <p className="mt-0.5 text-sm font-bold text-slate-900 tabular">{fmtNum(kpis.energy_intensity_kwh_per_m3, 3)} <span className="text-[10px] font-medium text-slate-500">kWh/m³</span></p>
+              </div>
+              <div className="rounded-2xl tint-violet p-3">
+                <p className="flex items-center gap-1 text-[11px] font-semibold"><Timer size={12} /> MTBF / MTTR</p>
+                <p className="mt-0.5 text-sm font-bold text-slate-900 tabular">{fmtNum(kpis.mtbf_hours)} / {fmtNum(kpis.mttr_hours, 1)} <span className="text-[10px] font-medium text-slate-500">h</span></p>
+              </div>
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Plant status" icon={PieChart} />
+            <div className="px-5 pb-5">
+              <StatusDonut counts={counts} />
+              <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                {[['Normal', counts.ok, '#20C997'], ['Warning', counts.warn, '#FCC419'], ['Critical', counts.crit, '#FA5252']].map(([l, v, c]) => (
+                  <div key={l} className="rounded-2xl bg-slate-50 py-2">
+                    <p className="text-lg font-bold text-slate-900">{v}</p>
+                    <p className="flex items-center justify-center gap-1 text-[11px] text-slate-500"><span className="h-2 w-2 rounded-full" style={{ background: c }} />{l}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Card>
+          <CopilotCard />
+          <UpcomingMaintenance />
+          <AlertFeed />
+        </div>
+      </div>
+    </div>
   )
 }

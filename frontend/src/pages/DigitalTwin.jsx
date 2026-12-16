@@ -32,7 +32,7 @@ export default function DigitalTwin() {
             <button key={a.id} onClick={() => openAsset(a.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
               <StatusDot status={statuses[a.id]} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-slate-900"><span className="font-mono text-xs text-blue-600">{a.id}</span> {a.name}</p>
+                <p className="truncate text-sm text-slate-900"><span className="font-mono text-xs text-indigo-600">{a.id}</span> {a.name}</p>
                 <p className="text-xs text-slate-500">{TYPE_LABEL[a.asset_type]} · health {healthScore(a, latest[a.id]) ?? '—'}</p>
               </div>
               {statuses[a.id] !== 'ok' && <StatusBadge status={statuses[a.id]} />}
