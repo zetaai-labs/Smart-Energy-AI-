@@ -333,15 +333,11 @@ Response structure – illustrative, to be confirmed by Pavani:
 
 **Purpose:** Retrieve failure predictions and remaining useful life for each asset.
 
-Expected response fields:
+Response: `{ "predictions": [ ... one per machine, highest risk first ... ], "model_version": "pdm-..." }`.
+Each prediction has `failure_prob`, `rul_hours`, `risk`, `decided_by`, `limit_breaches`,
+`top_reasons` (numeric `impact`), `recommendation` (action, priority P1–P4, SOP, window).
 
-- `failure_prob`
-- `rul_hours`
-- `risk`
-- `top_reasons`
-- `recommendation`
-
-Exact JSON schema: TBD with Kuheli.
+**Status:** Done. Full JSON with field meanings: [ml_outputs.md](ml_outputs.md#1-prediction-get-apimaintenancepredictions).
 
 ---
 
@@ -357,17 +353,27 @@ Query parameters:
 
 | Parameter | Description |
 |---|---|
-| `horizon` | Forecast period; default project example: `7d` |
+| `horizon` | Forecast period: `24h`, `72h`, `7d` (default), up to `14d` |
 
-Expected response fields:
+Response: `points[]` (`ds`, `yhat`, `yhat_lower`, `yhat_upper`), `actual[]`, `peak_warnings[]`,
+`summary` (avg/peak kW, kWh, ₹ cost), `mape`, `model_version`, `data_source`.
 
-- `yhat`
-- `yhat_lower`
-- `yhat_upper`
-- Peak warnings
-- MAPE
+**Status:** Done. Full JSON: [ml_outputs.md](ml_outputs.md#2-energy-forecast-get-apiforecastenergyhorizon7d).
 
-Exact JSON schema: TBD with Kuheli.
+---
+
+## 4.10a ML models
+
+**Owner:** Kuheli
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/ml/metrics` | none | Model card: versions, F1/precision/recall/AUC, RUL MAE, forecast MAPE (holdout + live check), AI4I baseline |
+| GET | `/ml/status` | none | Scheduler jobs (last run, failures) and model load times |
+| POST | `/ml/retrain` | manager JWT | Body `{"target": "all" \| "maintenance" \| "forecast"}` → 202, retrains in the background, hot-swaps the models. 401 / 403 / 409 / 422 |
+| GET | `/ml/retrain` | none | Progress and result of the last retrain |
+
+**Status:** Done. Examples: [ml_outputs.md](ml_outputs.md#3-retrain-post-apimlretrain-manager-only).
 
 ---
 
@@ -626,6 +632,7 @@ Exact error response JSON structure: TBD with backend owner.
 | Pipeline Assurance | Pavani | `/pipeline/status` | Confirmed |
 | Predictive Maintenance | Kuheli | `/maintenance/predictions` | Done |
 | Energy Forecast | Kuheli | `/forecast/energy` | Done |
+| ML models | Kuheli | `/ml/metrics`, `/ml/status`, `/ml/retrain` | Done |
 | Analytics | Ravali | `/analytics/kpis`, `/analytics/trends`, `/analytics/history-compare`, `/analytics/energy-insights` | Confirmed |
 | Reports | Ravali | `/reports/export` | Confirmed |
 | AI Copilot | Kuheli | `/copilot/chat`, `/copilot/explain-alert/{id}` | Owner: Kuheli |

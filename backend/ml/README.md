@@ -1,15 +1,21 @@
 # ML: Predictive Maintenance + Energy Forecasting (owner: Kuheli)
 
-> **Status: wired into the API** (`/api/maintenance/predictions`, `/api/forecast/energy`). Owner: Kuheli.
+> **Status: done (Day 1–15).** Live in the API, refreshed by a background scheduler, tested
+> (`tests/test_ml.py`), documented in [docs/models.md](../../docs/models.md),
+> [docs/ml_outputs.md](../../docs/ml_outputs.md) and the
+> [user guide](../../docs/user_guide_pdm_forecast.md). Owner: Kuheli.
 
 ```bash
 cd backend
 pip install -r requirements-ml.txt
 python -m ml.maintenance.train      # ~30 s -> models/failure_xgb.joblib, models/rul_rf.joblib
 python -m ml.forecasting.train      # ~3 s  -> models/energy_prophet.json
+python -m ml.maintenance.ai4i_baseline   # AI4I 2020 public-data baseline -> models/ai4i_metrics.json
+python -m ml.soak_test              # 9 simulated hours on a temp DB -> models/soak_report.json
+python -m pytest tests/test_ml.py -q
 ```
 
-Metrics of the last training run are in `models/metrics.json`.
+Metrics of the last training run are in `models/metrics.json` (also served at `GET /api/ml/metrics`).
 
 ## Done
 
@@ -25,23 +31,23 @@ Metrics of the last training run are in `models/metrics.json`.
 | Live predictions from DB readings (Day 7) | `maintenance/service.py` | `predict_all(db)`, `refresh_predictions()` writes the `predictions` table |
 | Prophet energy forecast, 7-day hourly, bands, peaks (Day 5, 9) | `forecasting/` | MAPE 1.4 % on a 7-day holdout, 90 % band covers 91 % of hours. **Trained on simulated history** until the DB has ≥ 14 days of readings, so this MAPE is not a real-plant number. |
 
+| AI4I 2020 public dataset baseline (Day 1–2) | `maintenance/ai4i_baseline.py`, `notebooks/ai4i_eda.ipynb`, `data/raw/ai4i2020.csv` | 10,000 rows, 3.4 % failures. XGBoost F1 0.859 (AUC 0.978) vs Random Forest F1 0.848, stratified 60/20/20 split, no leaky failure-type columns. |
+| SOP-SF-01 safety limits next to the model (Day 13 fix) | `maintenance/limits.py` | A reading past a critical limit gives ≥ 90 % risk and RUL ≤ 12 h; past the warning band ≥ 65 % and ≤ 48 h. Fixes the demo `high_vibration` fault (was ≈ 0 %, now critical with "Replace pump bearing within 2 h"). |
+| Model input smoothing (Day 13 fix) | `maintenance/service.py` | The model sees the 5-min mean (it was trained on hourly means); limits check the newest raw reading. Removes false alarms from single noisy readings. |
+| Scheduler + model loading at startup (Day 7) | `scheduler.py`, `app/main.py` | APScheduler: predictions every 60 s (stored in `predictions`), forecast refresh + live check hourly. Off with `ML_SCHEDULER=false` (tests). |
+| Model metrics API + model card (Day 8) | `app/api/ml.py`, Maintenance page | `GET /api/ml/metrics`, `GET /api/ml/status` |
+| Forecast live check (Day 9) | `evaluate.py` | MAPE of the deployed model vs the last 7 days of DB readings (needs ≥ 24 complete hours) |
+| Retrain API, manager only (Day 9) | `app/api/ml.py`, `app/core/security.py` (`require_role`) | `POST /api/ml/retrain` → background retrain (~45 s), hot-swap, 401/403/409 |
+| ML tests (Day 11) | `tests/test_ml.py` | 18 tests: baselines vs seed, features, limits, recommendations, fault → critical, metrics, retrain auth, scheduler |
+| Soak test (Day 13) | `soak_test.py` | 6 h normal + 3 h developing bearing fault: all 6 checks pass (see docs/models.md) |
+
 The Copilot already uses `forecasting.service.get_energy_forecast()` (tool `get_forecast`).
 
-## Known issue to fix first
+## Known limits
 
-Demo fault `high_vibration` on P-101 (one reading, vibration 10.1 mm/s, no history):
-the 24 h failure probability stays ≈ 0 %, while RUL drops to ≈ 61 h (risk Medium).
-In the training data vibration rises early and temperature late, so "fail within 24 h"
-is learned mostly from temperature. Options: label/feature changes, or let the demo
-fault raise vibration gradually (Biswabandita's simulator) so the trend features fire.
-`high_temperature` works: 86 % → critical, with reason and action.
-
-## Not done yet
-
-- API routes: `GET /api/maintenance/predictions`, `GET /api/forecast/energy?horizon=7d`,
-  model metrics card, `POST /api/ml/retrain` (manager only) — contract in `docs/api.md`.
-- APScheduler: run `refresh_predictions()` every 60 s and refresh the forecast hourly;
-  load models at startup.
-- AI4I 2020 dataset baseline (Day 1–2) in `data/raw/` + EDA notebook.
-- `docs/ml_outputs.md`, `docs/models.md` model cards, user guide (Day 11, 14), ML tests.
-- Optional LSTM autoencoder (Day 9–10 stretch, with Pavani).
+- Both models are trained on **simulated** data (run-to-failure simulation, simulated power
+  history). The AI4I baseline shows the method works on public data; it is not plant data.
+- A fault that develops within a few hours is caught by the safety limits (warning band at
+  5.1 mm/s for P-101 vibration), not by the model, which learned slower degradation.
+- A drifting temperature sensor looks like overheating (P-102 check on `data/history.csv`).
+- Optional LSTM autoencoder (Day 9–10 stretch) was not built.
