@@ -66,7 +66,7 @@ function Notifications() {
       <button onClick={() => setOpen(!open)} className="btn-icon" aria-label="Notifications" title="Notifications">
         <Bell size={18} />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-[#F3F4F9]">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-page">
             {unread}
           </span>
         )}
@@ -119,7 +119,7 @@ function Profile() {
       <button onClick={() => setOpen(!open)} className="flex items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-3 ring-1 ring-slate-200 hover:bg-slate-50">
         <span className="bubble h-8 w-8 bg-indigo-500 text-xs font-bold text-white">{initials || 'G'}</span>
         <span className="hidden text-left leading-tight md:block">
-          <span className="block max-w-[120px] truncate text-sm font-semibold text-slate-900">{name}</span>
+          <span className="block max-w-30 truncate text-sm font-semibold text-slate-900">{name}</span>
           <span className="block text-[11px] capitalize text-slate-500">{role}</span>
         </span>
         <ChevronDown size={14} className="text-slate-400" />
@@ -165,7 +165,7 @@ export default function TopBar() {
   const today = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
-    <header className="sticky top-0 z-20 flex h-20 items-center gap-3 bg-[#F3F4F9] px-4 md:px-6">
+    <header className="sticky top-0 z-20 flex h-20 items-center gap-3 bg-page px-4 md:px-6">
       <button className="btn-icon lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
         <Menu size={18} />
       </button>

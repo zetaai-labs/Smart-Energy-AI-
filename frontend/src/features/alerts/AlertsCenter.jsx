@@ -212,7 +212,7 @@ export default function AlertsCenter() {
                     return (
                       <li key={a.id} className="relative">
                         <span
-                          className="absolute -left-[31px] top-5 h-3 w-3 rounded-full ring-4 ring-[#F3F4F9]"
+                          className="absolute -left-[31px] top-5 h-3 w-3 rounded-full ring-4 ring-page"
                           style={{ background: a.status === 'resolved' ? '#94A3B8' : sev.color }}
                         />
                         <div
