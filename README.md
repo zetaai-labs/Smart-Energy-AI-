@@ -284,7 +284,7 @@ Do not commit `.env` or place real API keys and passwords in source control.
 **Start the FastAPI backend** from inside the `backend/` directory, with the virtual environment activated:
 
 ```bash
-uvicorn app.main:app --reload
+DATABASE_URL="sqlite:///./local_dev.db" uvicorn app.main:app --reload
 ```
 
 The backend will run locally at:
@@ -322,13 +322,18 @@ The planned local dashboard URL is:
 
 `http://localhost:5173`
 
-### 4. Docker setup
+### 4. Docker setup (whole stack, one command)
 
-Once the Dockerfile and Docker Compose configuration are implemented:
+With Docker Desktop running, from the repository root:
 
 ```bash
 docker compose up --build
 ```
+
+- Dashboard: `http://localhost:8080`
+- Backend Swagger: `http://localhost:8000/docs`
+
+Compose starts its own PostgreSQL container, so it works without Neon access and never touches the shared database. Secrets such as `GEMINI_API_KEY` are read from `backend/.env` if it exists. The first build takes 5–10 minutes. Details: [docs/deployment.md](docs/deployment.md).
 
 ---
 
@@ -531,14 +536,20 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed contribution instructions.
 | Backend | Render + Docker | Kuheli |
 | Database | Neon PostgreSQL | Biswabandita |
 
-Deployment configuration will include:
+- **Backend:** `backend/Dockerfile` + `render.yaml` (Render Blueprint: Docker, Singapore region, `/health` check, persistent disk at `/var/data` for the ChromaDB index, ML models and saved Copilot demo answers). Secrets are entered in Render, never committed.
+- **Frontend:** Vercel with `VITE_API_URL` and `VITE_WS_URL` pointing at the Render backend.
+- **Step-by-step guide:** [docs/deployment.md](docs/deployment.md) · **Release day:** [docs/release_checklist.md](docs/release_checklist.md)
 
-- Docker-based backend deployment.
-- PostgreSQL connection through environment variables.
-- LLM API configuration for the Copilot.
-- Persistent storage for ChromaDB.
-- Frontend and backend CORS configuration.
-- Secure WebSocket communication in production.
+### Project documents
+
+| Document | What it covers |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | How the parts fit together, the Copilot pipeline, security |
+| [docs/api.md](docs/api.md) | API contract |
+| [docs/anomaly_design.md](docs/anomaly_design.md) | Anomaly and pipeline detection |
+| [docs/deployment.md](docs/deployment.md) | Docker Compose, Render, Vercel, troubleshooting |
+| [docs/demo_script.md](docs/demo_script.md) | 12-minute client demo, talking points, backup plan |
+| [docs/release_checklist.md](docs/release_checklist.md) | 22 Dec production release and the v1.0 tag |
 
 ---
 
