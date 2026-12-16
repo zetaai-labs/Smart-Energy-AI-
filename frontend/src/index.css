@@ -1,16 +1,116 @@
 @import "tailwindcss";
 
-/* Critical-alert moment (Alerts Center) */
-@keyframes criticalGlow {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 1; }
+/* Soft dashboard theme (health-dashboard style): light cool-grey page, large rounded white
+   cards with a soft shadow, an indigo accent and pastel colour bubbles for stats.
+   No 3D, no gradients-as-decoration, no animation. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-sans);
+  /* numbers and asset ids use the same font as the text, with fixed-width digits */
+  --font-mono: var(--font-sans);
+
+  /* status colours, chosen to read well on white */
+  --color-ok: #12B886;
+  --color-low: #339AF0;
+  --color-medium: #F59F00;
+  --color-high: #FD7E14;
+  --color-critical: #FA5252;
+
+  /* brand */
+  --color-brand: #6366F1;
+  --color-brand-dark: #4F46E5;
+  --color-ink: #1E2239;
+  --color-page: #F3F4F9;
 }
 
-@keyframes dropIn {
-  from { opacity: 0; transform: translate(-50%, -24px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
-}
+html, body, #root { min-height: 100%; }
 
 body {
-  background: #070B14;
+  margin: 0;
+  background: #F3F4F9;
+  color: #1E2239;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
+
+.app-bg { background: #F3F4F9; }
+
+/* Card surface (kept the old name so every page picks it up) */
+@utility glass {
+  background: #FFFFFF;
+  border: 1px solid #EEF0F6;
+  box-shadow: 0 6px 24px -12px rgba(30, 34, 57, 0.12);
+}
+
+/* Pastel tints for stat bubbles and highlight cards */
+@utility tint-indigo { background: #EEF0FF; color: #4F46E5; }
+@utility tint-mint { background: #E6F8F1; color: #0CA678; }
+@utility tint-peach { background: #FFF0E6; color: #E8590C; }
+@utility tint-sky { background: #E7F5FF; color: #1C7ED6; }
+@utility tint-rose { background: #FFEEF1; color: #E03131; }
+@utility tint-amber { background: #FFF6DB; color: #E67700; }
+@utility tint-violet { background: #F3EEFF; color: #7048E8; }
+
+@layer components {
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+    border-radius: 0.75rem; padding: 0.55rem 1rem;
+    font-size: 0.85rem; font-weight: 600; line-height: 1.2; white-space: nowrap;
+    border: 1px solid transparent; cursor: pointer;
+  }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn:focus-visible, .btn-icon:focus-visible { outline: 2px solid #A5B4FC; outline-offset: 1px; }
+  .btn-sm { padding: 0.35rem 0.7rem; font-size: 0.75rem; border-radius: 0.6rem; }
+  .btn-lg { padding: 0.75rem 1.4rem; font-size: 0.95rem; }
+
+  .btn-primary { color: #fff; background: #6366F1; box-shadow: 0 6px 16px -8px rgba(99, 102, 241, 0.7); }
+  .btn-primary:hover { background: #4F46E5; }
+
+  .btn-secondary { color: #1E2239; background: #fff; border-color: #E2E5EF; }
+  .btn-secondary:hover { background: #F6F7FB; }
+
+  .btn-accent { color: #4F46E5; background: #EEF0FF; }
+  .btn-accent:hover { background: #E0E4FF; }
+
+  .btn-danger { color: #fff; background: #FA5252; box-shadow: 0 6px 16px -8px rgba(250, 82, 82, 0.7); }
+  .btn-danger:hover { background: #E03131; }
+
+  .btn-success { color: #fff; background: #12B886; }
+  .btn-success:hover { background: #0CA678; }
+
+  .btn-icon {
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.5rem; height: 2.5rem; border-radius: 9999px;
+    color: #5C6080; background: #fff; border: 1px solid #EEF0F6;
+  }
+  .btn-icon:hover { background: #F6F7FB; color: #1E2239; }
+
+  .field {
+    border-radius: 0.75rem; border: 1px solid #E2E5EF;
+    background: #fff; color: #1E2239; padding: 0.5rem 0.8rem; font-size: 0.85rem;
+    outline: none;
+  }
+  .field:focus { border-color: #6366F1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15); }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 9999px;
+    padding: 0.35rem 0.85rem; font-size: 0.75rem; font-weight: 600;
+    background: #fff; color: #5C6080; border: 1px solid #E2E5EF;
+  }
+  .chip:hover { background: #F6F7FB; color: #1E2239; }
+  .chip-on { background: #6366F1; color: #fff; border-color: #6366F1; }
+  .chip-on:hover { background: #4F46E5; color: #fff; }
+
+  /* round icon bubble used on stat cards */
+  .bubble {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.5rem; height: 2.5rem; border-radius: 9999px; flex-shrink: 0;
+  }
+}
+
+@utility font-display { font-family: var(--font-sans); }
+@utility tabular { font-variant-numeric: tabular-nums; }
+.font-mono { font-variant-numeric: tabular-nums; }
+
+.skeleton { background: #E9EBF3; }

@@ -1,12 +1,12 @@
 import { useCallback, useMemo, useState } from 'react'
-import { playAlarm, isMuted, setMuted } from '../../lib/alarmSound'
+import { useSearchParams } from 'react-router-dom'
+import { isMuted, setMuted } from '../../lib/alarmSound'
 import { SEVERITY, severityOf } from '../../lib/severity'
 import AlertDrawer from './AlertDrawer'
-import CriticalAlertOverlay from './CriticalAlertOverlay'
 import { clock, dayLabel, timeAgo } from './timeFormat'
 import { useAlerts } from './useAlerts'
 
-const ASSETS = ['P-101', 'P-102', 'C-201', 'H-301', 'M-401', 'PL-1', 'PL-2', 'PL-3']
+import { ASSET_IDS as ASSETS } from '../../data/assets'
 const STATUS_TABS = [
   { id: 'active', label: 'Active', match: (a) => a.status !== 'resolved' },
   { id: 'open', label: 'Open', match: (a) => a.status === 'open' },
@@ -17,33 +17,31 @@ const STATUS_TABS = [
 
 function StatusBadge({ status }) {
   const styles = {
-    open: 'bg-[#EF4444]/15 text-[#FCA5A5]',
-    ack: 'bg-[#F59E0B]/15 text-[#FCD34D]',
-    resolved: 'bg-[#10B981]/15 text-[#6EE7B7]',
+    open: 'bg-[#FA5252]/15 text-[#E03131]',
+    ack: 'bg-[#F59F00]/15 text-[#E67700]',
+    resolved: 'bg-[#12B886]/15 text-[#0CA678]',
   }
   return (
-    <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${styles[status] ?? 'bg-white/10 text-slate-300'}`}>
+    <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${styles[status] ?? 'bg-slate-100 text-slate-700'}`}>
       {status === 'ack' ? 'Acknowledged' : status[0].toUpperCase() + status.slice(1)}
     </span>
   )
 }
+
+const SEV_TINT = { critical: 'tint-rose', high: 'tint-peach', medium: 'tint-amber', low: 'tint-sky' }
 
 function SummaryTile({ sevKey, count, active, onClick }) {
   const sev = SEVERITY[sevKey]
   return (
     <button
       onClick={onClick}
-      className={`rounded-2xl border bg-white/[0.04] p-4 text-left backdrop-blur-xl transition hover:bg-white/[0.07] ${active ? 'border-white/30' : 'border-white/[0.08]'}`}
-      style={count > 0 && sevKey === 'critical' ? { boxShadow: `0 0 24px ${sev.color}40` } : undefined}
+      className={`glass flex items-center gap-4 rounded-[20px] p-5 text-left hover:bg-slate-50 ${active ? 'ring-2 ring-indigo-400' : ''}`}
     >
-      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-slate-400">
-        <span className="h-2 w-2 rounded-full" style={{ background: sev.color }} />
-        {sev.label}
-      </div>
-      <div className="mt-2 font-mono text-3xl font-semibold" style={{ color: count > 0 ? sev.color : '#64748B' }}>
-        {count}
-      </div>
-      <div className="text-[11px] text-slate-500">active</div>
+      <span className={`bubble h-12 w-12 text-lg font-bold ${SEV_TINT[sevKey]}`}>{count}</span>
+      <span>
+        <span className="block text-sm font-semibold text-slate-900">{sev.label}</span>
+        <span className="block text-xs text-slate-500">{count === 1 ? 'active alert' : 'active alerts'}</span>
+      </span>
     </button>
   )
 }
@@ -52,26 +50,32 @@ function SkeletonRows() {
   return (
     <div className="space-y-3">
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="h-20 animate-pulse rounded-xl bg-white/[0.04]" />
+        <div key={i} className="h-20 rounded-xl bg-slate-100" />
       ))}
     </div>
   )
 }
 
 export default function AlertsCenter() {
-  const [critical, setCritical] = useState(null)
-  const [selectedId, setSelectedId] = useState(null)
+  // ?alert=<id> opens that alert (used by the global critical overlay and the command menu)
+  const [params, setParams] = useSearchParams()
+  const selectedId = params.get('alert') ? Number(params.get('alert')) : null
+  const setSelectedId = useCallback(
+    (id) => setParams((p) => {
+      const next = new URLSearchParams(p)
+      if (id == null) next.delete('alert')
+      else next.set('alert', String(id))
+      return next
+    }, { replace: true }),
+    [setParams],
+  )
   const [statusTab, setStatusTab] = useState('active')
   const [severities, setSeverities] = useState([]) // empty = all
   const [asset, setAsset] = useState('')
   const [search, setSearch] = useState('')
   const [muted, setMutedState] = useState(isMuted)
 
-  const onNewCritical = useCallback((alert) => {
-    setCritical(alert)
-    playAlarm()
-  }, [])
-  const { alerts, loading, error, acknowledge, resolve } = useAlerts({ onNewCritical })
+  const { alerts, loading, error, acknowledge, resolve } = useAlerts()
 
   const activeCounts = useMemo(() => {
     const counts = { critical: 0, high: 0, medium: 0, low: 0 }
@@ -102,25 +106,24 @@ export default function AlertsCenter() {
 
   const toggleSeverity = (s) => setSeverities((list) => (list.includes(s) ? list.filter((x) => x !== s) : [...list, s]))
   const selected = alerts.find((a) => a.id === selectedId) ?? null
-  const closeDrawer = useCallback(() => setSelectedId(null), [])
-  const dismissCritical = useCallback(() => setCritical(null), [])
+  const closeDrawer = useCallback(() => setSelectedId(null), [setSelectedId])
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-white">Alerts Center</h1>
-          <p className="mt-1 text-sm text-slate-400">Live alerts from the anomaly, pipeline and maintenance engines. Updates every 3 seconds.</p>
+          <h1 className="text-2xl font-semibold text-slate-900">Alerts Center</h1>
+          <p className="mt-1 text-sm text-slate-600">Live alerts from the anomaly, pipeline and maintenance engines. Updates every 3 seconds.</p>
         </div>
         <button
           onClick={() => {
             setMuted(!muted)
             setMutedState(!muted)
           }}
-          className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-slate-300 hover:bg-white/5"
+          className="btn btn-secondary"
           title="Alarm sound for new critical alerts"
         >
-          {muted ? '🔇 Sound off' : '🔊 Sound on'}
+          {muted ? 'Sound off' : 'Sound on'}
         </button>
       </div>
 
@@ -136,13 +139,13 @@ export default function AlertsCenter() {
         ))}
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3 backdrop-blur-xl">
-        <div className="flex rounded-lg bg-black/20 p-0.5">
+      <div className="glass mt-6 flex flex-wrap items-center gap-3 rounded-[20px] p-3">
+        <div className="flex rounded-full bg-slate-100 p-1">
           {STATUS_TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setStatusTab(t.id)}
-              className={`rounded-md px-3 py-1.5 text-sm transition ${statusTab === t.id ? 'bg-[#22D3EE]/15 text-[#22D3EE]' : 'text-slate-400 hover:text-white'}`}
+              className={`rounded-full px-4 py-1.5 text-sm font-semibold ${statusTab === t.id ? 'bg-indigo-500 text-white' : 'text-slate-500 hover:text-slate-900'}`}
             >
               {t.label}
             </button>
@@ -155,8 +158,8 @@ export default function AlertsCenter() {
               <button
                 key={key}
                 onClick={() => toggleSeverity(key)}
-                className="rounded-full border px-2.5 py-1 text-xs transition"
-                style={{ borderColor: on ? sev.color : 'rgba(255,255,255,0.1)', color: on ? sev.color : '#94A3B8', background: on ? `${sev.color}1A` : 'transparent' }}
+                className="chip"
+                style={on ? { borderColor: sev.color, color: sev.color, background: `${sev.color}14` } : undefined}
               >
                 {sev.label}
               </button>
@@ -166,7 +169,7 @@ export default function AlertsCenter() {
         <select
           value={asset}
           onChange={(e) => setAsset(e.target.value)}
-          className="rounded-lg border border-white/10 bg-[#0B1120] px-2 py-1.5 text-sm text-slate-200"
+          className="field"
           aria-label="Filter by asset"
         >
           <option value="">All assets</option>
@@ -178,23 +181,23 @@ export default function AlertsCenter() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search alerts…"
-          className="min-w-40 flex-1 rounded-lg border border-white/10 bg-transparent px-3 py-1.5 text-sm text-white placeholder:text-slate-500 focus:border-[#22D3EE]/60 focus:outline-none"
+          className="field min-w-40 flex-1 placeholder:text-slate-500"
         />
       </div>
 
       <div className="mt-6">
         {error && (
-          <div className="mb-4 rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 p-3 text-sm text-[#FCA5A5]">
+          <div className="mb-4 rounded-xl border border-[#FA5252]/30 bg-[#FA5252]/10 p-3 text-sm text-[#E03131]">
             Can't reach the backend ({error}). Retrying every 3 s…
           </div>
         )}
         {loading ? (
           <SkeletonRows />
         ) : filtered.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/10 py-16 text-center">
+          <div className="rounded-xl border border-dashed border-slate-200 py-16 text-center">
             <p className="text-3xl">✓</p>
-            <p className="mt-2 font-medium text-white">No alerts here</p>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-2 font-medium text-slate-900">No alerts here</p>
+            <p className="mt-1 text-sm text-slate-600">
               {alerts.length ? 'Nothing matches these filters.' : 'The plant is running normally.'}
             </p>
           </div>
@@ -203,37 +206,37 @@ export default function AlertsCenter() {
             {groups.map((group) => (
               <section key={group.label}>
                 <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">{group.label}</h2>
-                <ol className="relative space-y-3 border-l border-white/10 pl-6">
+                <ol className="relative space-y-3 border-l border-slate-200 pl-6">
                   {group.items.map((a) => {
                     const sev = severityOf(a.severity)
                     return (
                       <li key={a.id} className="relative">
                         <span
-                          className={`absolute -left-[31px] top-5 h-3 w-3 rounded-full ring-4 ring-[#070B14] ${a.status === 'open' && a.severity === 'critical' ? 'animate-pulse' : ''}`}
-                          style={{ background: a.status === 'resolved' ? '#475569' : sev.color }}
+                          className="absolute -left-[31px] top-5 h-3 w-3 rounded-full ring-4 ring-page"
+                          style={{ background: a.status === 'resolved' ? '#94A3B8' : sev.color }}
                         />
                         <div
                           role="button"
                           tabIndex={0}
                           onClick={() => setSelectedId(a.id)}
                           onKeyDown={(e) => e.key === 'Enter' && setSelectedId(a.id)}
-                          className={`group flex cursor-pointer flex-wrap items-start gap-4 rounded-xl border bg-white/[0.04] p-4 backdrop-blur-xl transition hover:bg-white/[0.07] ${selectedId === a.id ? 'border-[#22D3EE]/50' : 'border-white/[0.08]'} ${a.status === 'resolved' ? 'opacity-60' : ''}`}
-                          style={{ boxShadow: `inset 3px 0 0 ${sev.color}` }}
+                          className={`group flex cursor-pointer flex-wrap items-start gap-4 rounded-2xl border border-l-4 bg-white p-4 shadow-[0_6px_24px_-14px_rgba(30,34,57,0.15)] hover:bg-slate-50 ${selectedId === a.id ? 'border-indigo-400' : 'border-slate-200'} ${a.status === 'resolved' ? 'opacity-60' : ''}`}
+                          style={{ borderLeftColor: sev.color }}
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2 text-xs">
                               <span className="font-semibold uppercase" style={{ color: sev.color }}>
                                 {sev.label}
                               </span>
-                              <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-slate-200">{a.asset_id}</span>
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-800">{a.asset_id}</span>
                               <StatusBadge status={a.status} />
                               {a.email_sent && <span className="text-slate-500">✉ emailed</span>}
                             </div>
-                            <p className="mt-1.5 font-medium text-white">{a.title}</p>
-                            <p className="mt-0.5 line-clamp-2 text-sm text-slate-400">{a.message}</p>
+                            <p className="mt-1.5 font-medium text-slate-900">{a.title}</p>
+                            <p className="mt-0.5 line-clamp-2 text-sm text-slate-600">{a.message}</p>
                           </div>
                           <div className="flex flex-col items-end gap-2 text-right">
-                            <span className="font-mono text-xs text-slate-400" title={clock(a.created_at)}>
+                            <span className="font-mono text-xs text-slate-600" title={clock(a.created_at)}>
                               {timeAgo(a.created_at)}
                             </span>
                             {a.status === 'open' && (
@@ -242,7 +245,7 @@ export default function AlertsCenter() {
                                   e.stopPropagation()
                                   acknowledge(a.id)
                                 }}
-                                className="rounded-md bg-white/10 px-2.5 py-1 text-xs text-white hover:bg-white/20"
+                                className="rounded-md bg-slate-100 px-2.5 py-1 text-xs text-slate-900 hover:bg-slate-200"
                               >
                                 Acknowledge
                               </button>
@@ -260,14 +263,6 @@ export default function AlertsCenter() {
       </div>
 
       <AlertDrawer alert={selected} onClose={closeDrawer} onAck={acknowledge} onResolve={resolve} />
-      <CriticalAlertOverlay
-        alert={critical}
-        onDismiss={dismissCritical}
-        onView={(a) => {
-          setCritical(null)
-          setSelectedId(a.id)
-        }}
-      />
     </div>
   )
 }

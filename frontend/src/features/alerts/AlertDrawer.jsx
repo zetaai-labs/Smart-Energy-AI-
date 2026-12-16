@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { postJSON, USE_MOCKS } from '../../lib/api'
+import { postJSON } from '../../lib/api'
+import { copilotUsesMocks, readingsOf, usingMocks } from '../../lib/dataMode'
 import { severityOf } from '../../lib/severity'
 import { mockExplain } from '../../mocks/copilot'
 import AnswerText from '../copilot/AnswerText'
@@ -10,7 +11,7 @@ function Field({ label, children }) {
   return (
     <div>
       <dt className="text-[11px] uppercase tracking-wider text-slate-500">{label}</dt>
-      <dd className="mt-0.5 text-sm text-slate-200">{children}</dd>
+      <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>
     </div>
   )
 }
@@ -21,9 +22,16 @@ function Explanation({ alert }) {
   const load = async (refresh = false) => {
     setState({ status: 'loading' })
     try {
-      const data = USE_MOCKS
-        ? await new Promise((r) => setTimeout(() => r(mockExplain(alert)), 700))
-        : await postJSON(`/api/copilot/explain-alert/${alert.id}${refresh ? '?refresh=true' : ''}`)
+      let data
+      if (copilotUsesMocks()) data = await new Promise((r) => setTimeout(() => r(mockExplain(alert)), 700))
+      else if (alert.local || usingMocks()) {
+        // raised in the browser (simulator / Demo Mode): the backend gets the alert and on-screen values
+        data = await postJSON('/api/copilot/explain-alert', {
+          id: alert.id, asset_id: alert.asset_id, severity: alert.severity, status: alert.status,
+          alert_type: alert.alert_type, title: alert.title, message: alert.message,
+          recommended_action: alert.recommended_action, readings: readingsOf(alert.asset_id),
+        })
+      } else data = await postJSON(`/api/copilot/explain-alert/${alert.id}${refresh ? '?refresh=true' : ''}`)
       setState({ status: 'done', data })
     } catch (err) {
       setState({ status: 'error', message: err.message })
@@ -34,7 +42,7 @@ function Explanation({ alert }) {
     return (
       <button
         onClick={() => load()}
-        className="w-full rounded-xl border border-[#22D3EE]/40 bg-[#22D3EE]/10 px-4 py-3 text-sm font-semibold text-[#22D3EE] transition hover:bg-[#22D3EE]/20"
+        className="btn btn-primary w-full py-3"
       >
         ✦ Explain with AI
       </button>
@@ -42,16 +50,16 @@ function Explanation({ alert }) {
   }
   if (state.status === 'loading') {
     return (
-      <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-4" aria-label="Loading explanation">
+      <div className="space-y-2 rounded-2xl border border-slate-100 bg-slate-50 p-4" aria-label="Loading explanation">
         {[90, 70, 80].map((w) => (
-          <div key={w} className="h-3 animate-pulse rounded bg-white/10" style={{ width: `${w}%` }} />
+          <div key={w} className="h-3 rounded bg-slate-100" style={{ width: `${w}%` }} />
         ))}
       </div>
     )
   }
   if (state.status === 'error') {
     return (
-      <div className="rounded-xl bg-[#EF4444]/10 p-3 text-sm text-[#FCA5A5]">
+      <div className="rounded-xl bg-[#FA5252]/10 p-3 text-sm text-[#E03131]">
         Could not explain this alert: {state.message}{' '}
         <button onClick={() => load()} className="underline">
           Retry
@@ -62,37 +70,37 @@ function Explanation({ alert }) {
 
   const { data } = state
   return (
-    <div className="space-y-4 rounded-xl border border-[#22D3EE]/20 bg-[#22D3EE]/[0.04] p-4 text-sm">
+    <div className="space-y-4 rounded-xl border border-[#6366F1]/20 bg-[#6366F1]/[0.04] p-4 text-sm">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wider text-[#22D3EE]">AI explanation</span>
-        <button onClick={() => load(true)} className="text-xs text-slate-400 hover:text-white">
+        <span className="text-xs font-semibold uppercase tracking-wider text-[#6366F1]">AI explanation</span>
+        <button onClick={() => load(true)} className="btn btn-secondary btn-sm">
           Regenerate
         </button>
       </div>
-      {data.degraded && <p className="text-[11px] text-[#F59E0B]">{data.note || 'AI model unavailable'} – showing SOP-based guidance.</p>}
+      {data.degraded && <p className="text-[11px] text-[#F59F00]">{data.note || 'AI model unavailable'} – showing SOP-based guidance.</p>}
       <div>
-        <h4 className="text-xs font-semibold text-slate-400">Likely cause</h4>
-        <div className="mt-1 text-slate-200">
+        <h4 className="text-xs font-semibold text-slate-600">Likely cause</h4>
+        <div className="mt-1 text-slate-800">
           <AnswerText text={data.cause} sources={data.sources} />
         </div>
       </div>
       <div>
-        <h4 className="text-xs font-semibold text-slate-400">Risk</h4>
-        <div className="mt-1 text-slate-200">
+        <h4 className="text-xs font-semibold text-slate-600">Risk</h4>
+        <div className="mt-1 text-slate-800">
           <AnswerText text={data.risk} sources={data.sources} />
         </div>
       </div>
       <div>
-        <h4 className="text-xs font-semibold text-slate-400">Steps to fix</h4>
-        <div className="mt-1 text-slate-200">
+        <h4 className="text-xs font-semibold text-slate-600">Steps to fix</h4>
+        <div className="mt-1 text-slate-800">
           <AnswerText text={data.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')} sources={data.sources} />
         </div>
       </div>
       {data.sources?.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {data.sources.map((s) => (
-            <span key={s.ref} title={`${s.title} › ${s.section}`} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-slate-300">
-              <span className="font-mono text-[#22D3EE]">{s.ref}</span> {s.doc_id}
+            <span key={s.ref} title={`${s.title} › ${s.section}`} className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700">
+              <span className="font-mono text-[#6366F1]">{s.ref}</span> {s.doc_id}
             </span>
           ))}
         </div>
@@ -118,27 +126,27 @@ export default function AlertDrawer({ alert, onClose, onAck, onResolve }) {
     <>
       <div
         onClick={onClose}
-        className={`fixed inset-0 z-30 bg-black/40 transition-opacity duration-300 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        className={`fixed inset-0 z-30 bg-slate-900/30   ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       />
       <aside
         aria-hidden={!open}
-        className={`fixed right-0 top-0 z-30 flex h-full w-full max-w-lg flex-col border-l border-white/10 bg-[#0B1120]/95 backdrop-blur-xl transition-transform duration-300 ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}
+        className={`fixed right-0 top-0 z-30 flex h-full w-full max-w-lg flex-col border-l border-slate-200 bg-white shadow-xl ${open ? 'translate-x-0' : 'translate-x-full'}`}
       >
         {alert && (
           <>
-            <header className="border-b border-white/10 p-5" style={{ boxShadow: `inset 4px 0 0 ${sev.color}` }}>
+            <header className="border-b border-slate-200 p-5" style={{ boxShadow: `inset 4px 0 0 ${sev.color}` }}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2 text-xs">
                     <span className="rounded px-1.5 py-0.5 font-semibold uppercase" style={{ background: `${sev.color}22`, color: sev.color }}>
                       {sev.label}
                     </span>
-                    <span className="font-mono text-slate-300">{alert.asset_id}</span>
+                    <span className="font-mono text-slate-700">{alert.asset_id}</span>
                     <span className="text-slate-500">#{alert.id}</span>
                   </div>
-                  <h3 className="mt-2 text-lg font-semibold text-white">{alert.title}</h3>
+                  <h3 className="mt-2 text-lg font-semibold text-slate-900">{alert.title}</h3>
                 </div>
-                <button onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-slate-400 hover:bg-white/5 hover:text-white">
+                <button onClick={onClose} aria-label="Close" className="btn-icon">
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                     <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
                   </svg>
@@ -147,11 +155,11 @@ export default function AlertDrawer({ alert, onClose, onAck, onResolve }) {
             </header>
 
             <div className="flex-1 space-y-5 overflow-y-auto p-5">
-              <p className="text-sm text-slate-200">{alert.message}</p>
+              <p className="text-sm text-slate-800">{alert.message}</p>
               {alert.recommended_action && (
-                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
                   <p className="text-[11px] uppercase tracking-wider text-slate-500">Recommended action</p>
-                  <p className="mt-1 text-sm text-white">{alert.recommended_action}</p>
+                  <p className="mt-1 text-sm text-slate-900">{alert.recommended_action}</p>
                 </div>
               )}
 
@@ -160,7 +168,7 @@ export default function AlertDrawer({ alert, onClose, onAck, onResolve }) {
 
               <button
                 onClick={() => openCopilot({ question: `What happened at ${alert.asset_id} and what should we do?`, assetId: alert.asset_id })}
-                className="w-full rounded-xl border border-white/10 px-4 py-2.5 text-sm text-slate-200 hover:bg-white/5"
+                className="btn btn-secondary w-full py-2.5"
               >
                 Ask Copilot about {alert.asset_id} →
               </button>
@@ -187,17 +195,17 @@ export default function AlertDrawer({ alert, onClose, onAck, onResolve }) {
             </div>
 
             {alert.status !== 'resolved' && (
-              <footer className="space-y-3 border-t border-white/10 p-5">
+              <footer className="space-y-3 border-t border-slate-200 p-5">
                 <textarea
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   rows={2}
                   placeholder="Resolution note: cause and action taken (saved to the audit log)"
-                  className="w-full resize-none rounded-lg border border-white/10 bg-white/[0.04] p-2 text-sm text-white placeholder:text-slate-500 focus:border-[#22D3EE]/60 focus:outline-none"
+                  className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#6366F1]/60 focus:outline-none"
                 />
                 <div className="flex gap-2">
                   {alert.status === 'open' && (
-                    <button onClick={() => onAck(alert.id)} className="flex-1 rounded-lg bg-white/10 px-4 py-2 text-sm font-medium text-white hover:bg-white/20">
+                    <button onClick={() => onAck(alert.id)} className="btn btn-secondary flex-1 py-2.5">
                       Acknowledge
                     </button>
                   )}
@@ -206,7 +214,7 @@ export default function AlertDrawer({ alert, onClose, onAck, onResolve }) {
                       onResolve(alert.id, note)
                       setNote('')
                     }}
-                    className="flex-1 rounded-lg bg-[#10B981] px-4 py-2 text-sm font-semibold text-[#070B14] hover:bg-[#34D399]"
+                    className="btn btn-success flex-1"
                   >
                     Resolve
                   </button>

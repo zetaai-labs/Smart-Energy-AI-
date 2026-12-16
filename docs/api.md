@@ -577,6 +577,22 @@ Errors: 404 alert not found, 503 Copilot not ready.
 
 ---
 
+### Implementation status (9 Dec 2026, Kuheli)
+
+Interim implementations so the UI runs on real data; the owners can replace the logic behind the same routes.
+
+| Route | Implementation |
+|---|---|
+| `GET /anomalies?asset_id&severity&from&to` | `app/api/anomalies.py`: rule-based score from each asset's baseline + pipeline mass balance, score 0–1, severity bands 0.6 low / 0.7 medium / 0.8 high / 0.9 critical; also returns rows stored in the `anomalies` table (`source: "stored"`). Owner Pavani. |
+| `GET /anomalies/heatmap?hours=24` | Extension: `{hours[], assets[], cells[[x, y, max_score]]}` over the last hours of data. |
+| `GET /pipeline/status` | `app/api/pipeline.py`: `{segments:[{segment_id, flow_in, flow_out, inlet_pressure, outlet_pressure, pressure_drop, flow_loss_pct, state: normal/warning/leak/blockage, leak_position 0–1}]}`. Owner Pavani. |
+| `GET /maintenance/predictions` | Nehal's `ml.maintenance.service.predict_all` → `{predictions:[{asset_id, failure_prob, rul_hours, risk, top_reasons, recommendation, model_version}]}`; 503 if models are not trained. |
+| `GET /forecast/energy?horizon=7d` | Nehal's `ml.forecasting.service.get_energy_forecast` (`24h`, `3d`, `7d`); 503 if the model is missing. |
+| `GET /analytics/kpis`, `/trends`, `/history-compare`, `/energy-insights` | `app/api/analytics.py` from the readings + alerts tables. `history-compare` takes `a_start, a_end, b_start, b_end` (ISO). Owner Ravali. |
+| `GET /reports/export?format=csv` | Daily per-asset CSV. `format=pdf` returns 501: the frontend prints a 1-page PDF in the browser. |
+| `POST /copilot/chat` | New optional `live_context: {source: "simulator" \| "demo_fault", readings[], alerts[]}`: values the dashboard shows from its simulator or a browser-simulated Demo Mode fault. |
+| `POST /copilot/explain-alert` | Same answer as `/explain-alert/{id}` for an alert sent in the body (alerts that only exist in the browser). |
+
 ## 5. Error Handling
 
 Use appropriate HTTP status codes consistently.
