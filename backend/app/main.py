@@ -10,6 +10,7 @@ from app.api.alerts import router as alerts_router
 from app.api.analytics import router as analytics_router
 from app.api.anomalies import router as anomalies_router
 from app.api.maintenance import router as maintenance_router
+from app.api.ml import router as ml_router
 from app.api.pipeline import router as pipeline_router
 from app.api.copilot import router as copilot_router, warm_up as copilot_warm_up
 from app.api.demo import router as demo_router
@@ -61,9 +62,18 @@ async def lifespan(app: FastAPI):
     if os.getenv("COPILOT_WARMUP", "true").lower() != "false":
         # Background thread: loading the embedding model takes a few seconds
         threading.Thread(target=copilot_warm_up, name="copilot-warmup", daemon=True).start()
+    ml_scheduler = None
+    try:  # Day 7: load models once + predictions every 60 s, forecast hourly
+        from ml import scheduler as ml_scheduler
+
+        ml_scheduler.start()
+    except Exception as exc:  # ML packages missing: the rest of the API still works
+        logger.warning("ML scheduler not started: %s", exc)
     logger.info("%s started (env=%s)", settings.app_name, settings.env)
     yield
     logger.info("%s shutting down", settings.app_name)
+    if ml_scheduler is not None:
+        ml_scheduler.stop()
     engine.dispose()
 
 
@@ -95,4 +105,5 @@ app.include_router(copilot_router)
 app.include_router(anomalies_router)
 app.include_router(pipeline_router)
 app.include_router(maintenance_router)
+app.include_router(ml_router)
 app.include_router(analytics_router)

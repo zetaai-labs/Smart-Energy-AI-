@@ -31,3 +31,31 @@ def create_access_token(data: dict) -> str:
         settings.jwt_secret,
         algorithm=settings.jwt_algorithm,
     )
+
+
+# --- request auth (Day 9: manager-only actions such as model retraining) -------------
+from fastapi import Depends, HTTPException, status  # noqa: E402
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer  # noqa: E402
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+def current_claims(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> dict:
+    """Decoded JWT claims ({"sub", "role", "exp"}) or 401."""
+    if creds is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Login required",
+                            headers={"WWW-Authenticate": "Bearer"})
+    try:
+        return jwt.decode(creds.credentials, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    except jwt.PyJWTError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token",
+                            headers={"WWW-Authenticate": "Bearer"}) from None
+
+
+def require_role(*roles: str):
+    """Dependency: the logged-in user must have one of `roles` (e.g. "manager")."""
+    def check(claims: dict = Depends(current_claims)) -> dict:
+        if claims.get("role") not in roles:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Needs role: {' or '.join(roles)}")
+        return claims
+    return check

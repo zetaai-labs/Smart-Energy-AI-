@@ -12,6 +12,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB}"
 os.environ["ENV"] = "development"
 os.environ["SEED_ON_STARTUP"] = "true"
 os.environ["COPILOT_WARMUP"] = "false"  # don't load the embedding model in tests
+os.environ["ML_SCHEDULER"] = "false"  # no background ML jobs writing to the test DB
 
 if TEST_DB.exists():
     TEST_DB.unlink()
