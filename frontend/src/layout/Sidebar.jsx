@@ -15,7 +15,7 @@ export default function Sidebar() {
   return (
     <>
       {open && <div className="fixed inset-0 z-30 bg-slate-900/30 lg:hidden" onClick={() => setOpen(false)} />}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-[17rem] p-3 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-40 w-68 p-3 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="glass flex h-full flex-col rounded-3xl">
           <div className="flex h-16 items-center justify-between px-5">
             <NavLink to="/" className="flex items-center gap-2.5">
