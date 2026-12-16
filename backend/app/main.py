@@ -15,6 +15,7 @@ from app.db.seed_readings import seed_initial_readings
 from app.api.assets import router as assets_router
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
+from app.api.pipeline import router as pipeline_router
 from app.config import settings
 from app.db.init_db import init_db
 from app.db.seed import seed_assets
@@ -88,3 +89,4 @@ app.include_router(websocket_router)
 app.include_router(demo_router)
 app.include_router(alerts_router)
 app.include_router(copilot_router)
+app.include_router(pipeline_router)
