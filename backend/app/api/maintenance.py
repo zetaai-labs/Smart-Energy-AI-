@@ -1,4 +1,4 @@
-"""Predictive maintenance and energy forecast (contract 4.9, 4.10), served from Nehal's
+"""Predictive maintenance and energy forecast (contract 4.9, 4.10), served from the
 ML services in backend/ml. 503 when the models have not been trained yet
 (python -m ml.maintenance.train / python -m ml.forecasting.train).
 """

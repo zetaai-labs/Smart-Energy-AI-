@@ -1,7 +1,7 @@
 ---
 doc_id: SOP-MT-02
 title: Predictive Maintenance - Failure Probability and RUL
-owner: Nehal
+owner: Kuheli
 assets: P-101, P-102, C-201, H-301, M-401
 fault_types: none
 version: 1.0

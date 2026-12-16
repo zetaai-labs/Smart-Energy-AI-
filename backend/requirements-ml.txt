@@ -1,4 +1,4 @@
-# Predictive maintenance + energy forecasting (owner: Nehal)
+# Predictive maintenance + energy forecasting (owner: Kuheli)
 #   pip install -r requirements-ml.txt
 -r requirements.txt
 scikit-learn>=1.5

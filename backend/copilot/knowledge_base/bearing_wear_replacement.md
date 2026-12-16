@@ -1,7 +1,7 @@
 ---
 doc_id: SOP-MT-01
 title: High Vibration and Bearing Replacement
-owner: Nehal
+owner: Kuheli
 assets: P-101, P-102, C-201, M-401
 fault_types: high_vibration, bearing_wear
 version: 1.0

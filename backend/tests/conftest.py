@@ -29,6 +29,16 @@ def client():
         yield c
 
 
+@pytest.fixture(autouse=True)
+def _demo_cache_in_tmp(tmp_path, monkeypatch):
+    """Saved demo answers go to a temp file, never to the real chroma_db folder."""
+    try:
+        from copilot import config as copilot_config
+    except ImportError:
+        return
+    monkeypatch.setattr(copilot_config, "DEMO_CACHE_FILE", tmp_path / "demo_answers.json")
+
+
 @pytest.fixture()
 def db():
     from app.db.session import SessionLocal

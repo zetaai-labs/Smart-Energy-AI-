@@ -160,7 +160,7 @@ NOT_AVAILABLE = {"available": False,
 
 
 def energy_forecast(horizon_hours: int = 24) -> dict:
-    """Compact summary of Nehal's energy forecast for the LLM: totals, peak warnings and
+    """Compact summary of the energy forecast for the LLM: totals, peak warnings and
     one point every 3 h (not all hourly points: saves tokens and free-tier quota).
     If the model is missing, say so honestly instead of inventing numbers."""
     try:

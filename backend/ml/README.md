@@ -1,7 +1,6 @@
-# ML: Predictive Maintenance + Energy Forecasting (owner: Nehal)
+# ML: Predictive Maintenance + Energy Forecasting (owner: Kuheli)
 
-> **Status: work in progress, started by Kuheli. Not wired into the API yet.** Nehal owns
-> this module: review, change anything, and finish the open items below.
+> **Status: wired into the API** (`/api/maintenance/predictions`, `/api/forecast/energy`). Owner: Kuheli.
 
 ```bash
 cd backend

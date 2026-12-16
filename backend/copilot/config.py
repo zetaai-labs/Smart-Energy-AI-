@@ -53,5 +53,9 @@ GEMINI_FALLBACK_MODELS = [m.strip() for m in _env("GEMINI_FALLBACK_MODELS", "gem
 RETRIEVAL_K = int(_env("COPILOT_RETRIEVAL_K", "4"))
 MIN_RELEVANCE = float(_env("COPILOT_MIN_RELEVANCE", "0.58"))
 
+# Saved answers for the 5 demo questions (copilot/demo_cache.py). Next to the index, so on
+# Render it lands on the persistent disk too.
+DEMO_CACHE_FILE = Path(_env("COPILOT_DEMO_CACHE", CHROMA_DIR / "demo_answers.json"))
+
 # Demo plant assets. "assets: all" in a document expands to this list.
 PLANT_ASSETS = ["P-101", "P-102", "C-201", "H-301", "M-401", "PL-1", "PL-2", "PL-3"]

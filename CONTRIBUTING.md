@@ -32,7 +32,7 @@ feat/kuheli-copilot-chat
 feat/biswabandita-websocket
 feat/ravali-kpi-api
 feat/pavani-isolation-forest
-feat/nehal-prophet-forecast
+feat/kuheli-prophet-forecast
 fix/pavani-leak-false-alarm
 ```
 
@@ -46,8 +46,7 @@ Your partner reviews your PR, and you review theirs.
 |---|---|
 | Shivanshu | Kuheli |
 | Kuheli | Shivanshu |
-| Biswabandita | Nehal |
-| Nehal | Biswabandita |
+| Biswabandita | Kuheli |
 | Pavani | Ravali |
 | Ravali | Pavani |
 

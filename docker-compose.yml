@@ -1,0 +1,67 @@
+# PetroSense AI: the full stack with one command.
+#
+#   docker compose up --build        then open http://localhost:8080
+#   (ports in use? BACKEND_PORT=8001 FRONTEND_PORT=8081 docker compose up --build)
+#
+# - db:       local PostgreSQL 16 (data kept in the "pgdata" volume)
+# - backend:  FastAPI + Copilot + ML (http://localhost:8000, Swagger at /docs)
+# - frontend: React build served by nginx; forwards /api, /health and /ws to the backend
+#
+# Secrets (GEMINI_API_KEY, JWT_SECRET, SMTP_*) are read from backend/.env if it exists.
+# DATABASE_URL is always the local db container here, so the shared Neon database is never
+# touched. Without a GEMINI_API_KEY the Copilot still answers from the SOPs (degraded mode).
+# This is also the local backup for the demo (plan: "Cloud backend sleeps or crashes").
+
+name: petrosense
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: petrosense
+      POSTGRES_PASSWORD: petrosense
+      POSTGRES_DB: petrosense
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U petrosense -d petrosense"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    image: petrosense-backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://petrosense:petrosense@db:5432/petrosense
+      ENV: development
+      CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-8080},http://localhost:5173
+      SEED_ON_STARTUP: "true"
+      CHROMA_DIR: /var/data/chroma
+      ML_MODELS_DIR: /var/data/models
+    volumes:
+      - backend-data:/var/data
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: petrosense-frontend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  backend-data:
