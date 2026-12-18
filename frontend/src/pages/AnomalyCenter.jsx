@@ -11,8 +11,14 @@ import { useLive, useUi } from '../store/live'
 
 const PALETTE = ['#6366F1', '#FF922B', '#7048E8', '#E64980', '#12B886', '#F59F00', '#FD7E14', '#64748B']
 const TYPE_LABEL = {
-  leak: 'Leak', overheating: 'Overheating', high_vibration: 'High vibration', pressure_anomaly: 'Pressure anomaly',
-  flow_anomaly: 'Flow anomaly', energy_spike: 'Energy spike', stuck_sensor: 'Stuck sensor',
+  leak: 'Pipeline leak',
+  blockage: 'Pipeline blockage',
+  overheating: 'Overheating',
+  high_vibration: 'High vibration',
+  pressure_anomaly: 'Pressure anomaly',
+  flow_anomaly: 'Flow anomaly',
+  energy_spike: 'Energy spike',
+  stuck_sensor: 'Stuck sensor',
 }
 
 // Same bands as the severity chips: normal stays pale, only flagged hours are coloured

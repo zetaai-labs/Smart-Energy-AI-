@@ -5,14 +5,16 @@
 For each sensor, we calculate the following features:
 
 1. **Rolling Mean (5 minutes):** Calculates the average sensor reading over the last 5 minutes.
-
 2. **Rolling Standard Deviation (5 minutes):** Measures how much sensor readings change during the last 5 minutes.
-
 3. **Z-Score:** Measures how far the current sensor reading is from its average value.
-
 4. **Rate of Change:** Measures how quickly a sensor reading increases or decreases over time.
-
 5. **Difference from Normal Value:** Compares the current sensor reading with the normal value of that asset.
+
+### Feature Usage
+
+The five calculated features are maintained as separate supporting calculations. They are not used as inputs to the live Isolation Forest model.
+
+Their contribution will be evaluated separately before any future integration.
 
 ## 2. Isolation Forest Model
 
@@ -31,25 +33,22 @@ The anomaly score is used to classify the severity of an anomaly.
 
 | Anomaly Score | Severity |
 |---|---|
-| 60–70 | Low |
-| 70–80 | Medium |
-| 80–90 | High |
+| 60 to less than 70 | Low |
+| 70 to less than 80 | Medium |
+| 80 to 90 | High |
 | Above 90 | Critical |
 
 - If any hard safety limit is crossed, the severity is Critical, regardless of the anomaly score.
 - The severity thresholds will be tuned using Ravali's test results.
-- The team should confirm the exact boundary values (70 and 80) to avoid overlapping severity ranges.
+- The team should confirm the exact boundary values with the team.
 
 ## 4. Sensor Health Rules
 
 The system checks sensor readings to identify sensor inconsistencies.
 
 1. **Stuck Sensor:** If the standard deviation is zero for 60 seconds, the sensor is considered stuck.
-
 2. **Out of Physical Range:** If a sensor reading goes outside its defined physical range, it is considered inconsistent.
-
 3. **Missing Data:** If sensor readings are not received, the system identifies missing data.
-
 4. **Sudden Spike:** If a sensor reading changes suddenly, the system identifies a possible sensor inconsistency.
 
 When any of these conditions are detected, the system reports the issue as "Sensor inconsistency".
@@ -84,6 +83,7 @@ The following JSON structure is a proposed example and must be aligned with the 
 
 Example:
 
+```json
 {
   "asset_id": "P-101",
   "anomaly_score": 85,
@@ -97,11 +97,13 @@ Example:
     "difference_from_normal": 12.0
   }
 }
+```
 
 The Pipeline Flow Assurance system reports pipeline status, flow readings, pressure drop and possible leak position.
 
 Proposed example:
 
+```json
 {
   "segment": "PL-3",
   "inlet_flow": 100,
@@ -110,31 +112,37 @@ Proposed example:
   "state": "Possible leak",
   "likely_leak_position": "PL-3"
 }
-
+```
 
 ## 7. Evaluation
 
 We evaluate the Isolation Forest models using labelled fault data.
 
-We measure the following:
+We measure:
 
-1. **Precision:** Measures how many detected faults are actually faults.
+1. **Precision:** How many detected faults are actual faults.
+2. **Recall:** How many actual faults are correctly detected.
+3. **Detection Delay:** Time taken to detect a fault after it occurs.
+4. **False Alarms per Hour:** Number of false alarms generated per hour.
 
-2. **Recall:** Measures how many actual faults are correctly detected.
-
-3. **Detection Delay:** Measures how much time the system takes to detect a fault after it occurs. This has not yet been evaluated.
-
-### Day 3 Evaluation Results
-
-The models were evaluated separately for each asset type using an anomaly score threshold of 60.
+### Model Evaluation Results
 
 | Asset Type | Precision | Recall |
 |---|---:|---:|
-| Compressor | 86.54% | 77.59% |
-| Heat Exchanger | 92.47% | 100.00% |
-| Motor | 86.21% | 100.00% |
-| Pipeline | 73.74% | 98.78% |
-| Pump | 83.78% | 90.84% |
+| Compressor | 86.3% | 75.9% |
+| Heat Exchanger | 92.3% | 98.3% |
+| Motor | 86.2% | 100.0% |
+| Pipeline | 74.0% | 100.0% |
+| Pump | 83.3% | 87.7% |
+
+### Overall Evaluation
+
+- Fault events: 10
+- Fault events caught: 10
+- Median detection delay: 0 minutes
+- False alarms per hour (whole plant): 0.042
+- Alarm rule: Score >= 60 for 3 consecutive readings.
+- Evaluation data: 16,128 rows covering 168 hours from `data/history.csv`.
 
 ### Target Goals
 
@@ -143,11 +151,11 @@ The models were evaluated separately for each asset type using an anomaly score 
 
 ### Evaluation Notes
 
-- Heat exchanger, motor, pipeline and pump achieved recall above 90%.
-- Compressor recall is 77.59%, so further improvement is needed.
-- False alarms per hour and detection delay have not yet been evaluated.
-- These are initial offline evaluation results and may require tuning using Ravali's test results.
-
+- Heat exchanger, motor and pipeline achieved recall above 90%.
+- Compressor recall is 75.9%, and pump recall is 87.7%. These need improvement.
+- False alarms per hour are below the target of 1 per hour.
+- All 10 labelled fault events were caught in this evaluation.
+- These are initial offline evaluation results and may require further tuning using Ravali's test results.
 
 ## 8. Completion Criteria
 
