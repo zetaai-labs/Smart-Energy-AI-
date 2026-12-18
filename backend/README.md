@@ -111,32 +111,38 @@ These functions are implemented as standalone utilities and have automated tests
 
 **Integration Status:** These feature-engineering functions are not currently established as part of the live application flow.
 
-### 3.4 Isolation Forest
+## 3.4 Live Isolation Forest
 
-**File:** `ml/anomaly/isolation_forest.py`
+**File:** `ml/anomaly/live_model.py`
 
-Isolation Forest is an unsupervised machine-learning algorithm used to identify unusual patterns in sensor data.
+Isolation Forest is an unsupervised machine-learning algorithm used to identify unusual patterns in live sensor readings.
 
 The implementation includes:
 
-- Separate feature sets for compressor, heat exchanger, motor, pipeline and pump assets.
-- Training using records labelled as normal (`is_anomaly = 0`).
-- 100 estimators (`n_estimators = 100`).
+- Separate models for compressor, heat exchanger, motor, pipeline and pump assets.
+- Sensor deviation from each asset's normal baseline.
+- Flow loss as an additional feature for pipeline monitoring.
+- Training using normal historical records (`is_anomaly = 0`).
+- 200 estimators (`n_estimators = 200`).
 - Contamination setting of 0.02.
-- Anomaly score calculation on a scale of 0 to 100.
-- Severity classification based on the calculated anomaly score.
+- Anomaly scores on a scale of 0 to 100.
+- Model storage in `models/anomaly_if.joblib`.
+- Evaluation metrics in `models/anomaly_metrics.json`.
 
-**Anomaly Score and Severity Mapping:**
+The live Isolation Forest model is loaded by `app/services/anomaly_engine.py`.
 
-| Anomaly Score | Severity |
-|---|---|
-| Below 60 | Normal |
-| 60 to below 70 | Low |
-| 70 to below 80 | Medium |
-| 80 to 90 (inclusive) | High |
-| Above 90 | Critical |
+The combined anomaly engine uses four checks:
 
-**Integration Status:** The Isolation Forest functions are implemented in a separate module. They are not currently connected to the live application flow.
+1. Isolation Forest.
+2. Baseline rules.
+3. Critical safety limits.
+4. Pipeline leak and blockage detection.
+
+The highest applicable score is used for the final anomaly score.
+
+An anomaly is reported when the score is at least 60 for three consecutive readings, or when the latest reading reaches 90 or above.
+
+**Note:** Separate feature-engineering calculations are not automatically added to the live Isolation Forest model inputs.
 
 ## 4. Pipeline Flow Assurance
 
