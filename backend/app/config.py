@@ -36,6 +36,8 @@ class Settings(BaseSettings):
 
     # --- Startup behaviour ---
     seed_on_startup: bool = True
+    # Live simulator: one reading per asset per second into DATABASE_URL. Off by default.
+    simulator_enabled: bool = False
 
     model_config = SettingsConfigDict(env_file=str(ENV_FILE), extra="ignore")
 
