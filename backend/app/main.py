@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import threading
@@ -24,6 +25,8 @@ from app.config import settings
 from app.db.init_db import init_db
 from app.db.seed import seed_assets
 from app.db.session import SessionLocal, engine
+from app.services.sensor_simulator import sensor_simulator
+from app.services.tick_timing import run_fixed_rate
 
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper(), logging.INFO),
@@ -50,6 +53,20 @@ class _QuietPolling(logging.Filter):
 logging.getLogger("uvicorn.access").addFilter(_QuietPolling())
 
 
+def generate_sensor_readings() -> None:
+    """One simulator tick: add one reading per asset and commit them together."""
+    with SessionLocal() as db:
+        sensor_simulator.generate_all(db, commit=True)
+
+
+async def sensor_background_loop() -> None:
+    """Generate readings on a fixed 1-second grid. The database work runs in a
+    worker thread so the event loop stays free; tick timing is logged every
+    60 ticks (see app/services/tick_timing.py)."""
+    logger.info("Sensor simulator started (1 reading per asset per second)")
+    await run_fixed_rate(lambda: asyncio.to_thread(generate_sensor_readings), interval=1.0)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Creates tables + additive columns/indexes, then seeds the 8 assets (idempotent).
@@ -69,9 +86,20 @@ async def lifespan(app: FastAPI):
         ml_scheduler.start()
     except Exception as exc:  # ML packages missing: the rest of the API still works
         logger.warning("ML scheduler not started: %s", exc)
+    sensor_task = None
+    if settings.simulator_enabled:  # off by default; needs a single uvicorn worker
+        sensor_task = asyncio.create_task(sensor_background_loop())
+    else:
+        logger.info("Sensor simulator disabled (SIMULATOR_ENABLED=false)")
     logger.info("%s started (env=%s)", settings.app_name, settings.env)
     yield
     logger.info("%s shutting down", settings.app_name)
+    if sensor_task is not None:
+        sensor_task.cancel()
+        try:
+            await sensor_task
+        except asyncio.CancelledError:
+            logger.info("Sensor simulator stopped")
     if ml_scheduler is not None:
         ml_scheduler.stop()
     engine.dispose()

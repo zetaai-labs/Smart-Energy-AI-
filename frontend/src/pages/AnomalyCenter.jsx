@@ -11,8 +11,18 @@ import { useLive, useUi } from '../store/live'
 
 const PALETTE = ['#6366F1', '#FF922B', '#7048E8', '#E64980', '#12B886', '#F59F00', '#FD7E14', '#64748B']
 const TYPE_LABEL = {
-  leak: 'Leak', overheating: 'Overheating', high_vibration: 'High vibration', pressure_anomaly: 'Pressure anomaly',
-  flow_anomaly: 'Flow anomaly', energy_spike: 'Energy spike', stuck_sensor: 'Stuck sensor',
+  leak: 'Pipeline leak',
+  blockage: 'Pipeline blockage',
+  overheating: 'Overheating',
+  high_vibration: 'High vibration',
+  pressure_anomaly: 'Pressure anomaly',
+  flow_anomaly: 'Flow anomaly',
+  energy_spike: 'Energy spike',
+  stuck_sensor: 'Stuck sensor',
+  unusual_pattern: 'Unusual pattern',
+  missing_data: 'Missing data',
+  sudden_spike: 'Sudden spike',
+  out_of_range: 'Out of range',
 }
 
 // Same bands as the severity chips: normal stays pale, only flagged hours are coloured
@@ -236,6 +246,11 @@ export default function AnomalyCenter() {
                       </td>
                       <td className="max-w-[280px] truncate px-3 py-3 font-mono text-[11px] text-slate-500">
                         {Object.entries(a.features ?? {}).slice(0, 4).map(([k, v]) => `${k}=${v}`).join(' · ')}
+                        {a.recommended_action && (
+                          <p className="mt-1 whitespace-normal font-sans text-xs text-slate-700">
+                            {a.recommended_action} <span className="text-slate-500">({a.sop})</span>
+                          </p>
+                        )}
                       </td>
                       <td className="px-5 py-3 text-right">
                         <button onClick={() => explain(a)} className="btn btn-accent btn-sm">

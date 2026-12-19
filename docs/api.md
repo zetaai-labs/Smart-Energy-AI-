@@ -1,8 +1,8 @@
 # PetroSense AI – API Contract
 
-**Project:** PetroSense AI  
-**Version:** 1.0 (Day 1 Draft)  
-**Date:** 8 December 2026  
+**Project:** PetroSense AI
+**Version:** 1.0 (Day 1 Draft)
+**Date:** 8 December 2026
 **Status:** Draft – endpoint ownership confirmed for Pavani and Ravali; remaining schemas require owner review.
 
 ---
@@ -11,7 +11,7 @@
 
 This document defines the API contract between the PetroSense AI frontend, backend, analytics modules, machine-learning modules and AI Copilot.
 
-The frontend will initially use mock JSON responses matching this contract. On integration day, the mock layer will be switched to real backend APIs.
+The frontend will initially use mock JSON responses matching this contract. During integration, the mock layer will be switched to real backend APIs.
 
 ## 2. Base Configuration
 
@@ -23,7 +23,7 @@ The frontend will initially use mock JSON responses matching this contract. On i
 | Authentication | JWT (operator / manager roles) |
 | Database | PostgreSQL (Neon) |
 | Real-time communication | WebSocket |
-| Date/time format | ISO 8601 UTC |
+| Date/time format | ISO 8601 with UTC timezone |
 | Response format | JSON, except file exports |
 
 **Important:** The WebSocket endpoint is `/ws/live`, not `/api/ws/live`.
@@ -32,11 +32,13 @@ The frontend will initially use mock JSON responses matching this contract. On i
 
 ### 3.1 Date and Time
 
-All API timestamps must use ISO 8601 UTC format.
+API timestamps should use ISO 8601 format with an explicit UTC timezone.
 
 Example:
 
 `2026-12-22T11:04:09Z`
+
+**Implementation note:** Some current backend responses may return timestamps without an explicit timezone suffix. These should be normalized to UTC before the API contract is finalized.
 
 ### 3.2 Units
 
@@ -51,12 +53,15 @@ Use consistent engineering units across the application:
 
 ### 3.3 Severity
 
-Use consistent severity labels:
+Use consistent severity labels across the application:
 
+- `normal`
 - `low`
 - `medium`
 - `high`
 - `critical`
+
+**Implementation note:** Some existing anomaly and pipeline responses currently use title-case values such as `Critical` and `Low`. Standardize severity casing before final contract freeze, or ensure frontend handling accepts the existing values.
 
 ### 3.4 Authentication
 
@@ -70,7 +75,7 @@ Expected request header for protected endpoints:
 
 ## 4. API Endpoints
 
-All HTTP paths below are relative to the `/api` base path.
+All HTTP paths below are relative to the `/api` base path unless a full path is explicitly provided.
 
 ---
 
@@ -116,7 +121,7 @@ Supported roles:
 
 **Purpose:** Retrieve the list of 8 plant assets, including their status and health score.
 
-Response fields:
+Expected response fields:
 
 - Asset ID
 - Asset name
@@ -154,6 +159,8 @@ Query parameters:
 
 Long time ranges must be automatically down-sampled to 1-minute intervals.
 
+Exact response schema: TBD with owner.
+
 ---
 
 ## 4.4 Live WebSocket
@@ -171,7 +178,7 @@ Supported event types:
 - `alert`
 - `prediction`
 
-Message structure:
+Example message:
 
 ```json
 {
@@ -188,7 +195,7 @@ Message structure:
 }
 ```
 
-The message above follows the example provided in the project plan.
+The message above follows the example provided in the project plan. Exact payload schemas for all event types must be confirmed with the backend owner.
 
 ---
 
@@ -216,7 +223,7 @@ Request body:
 
 **Purpose:** Reset the simulated fault and return the system to normal operation.
 
-Exact request and response schema: TBD.
+Exact request and response schema: TBD with owner.
 
 ---
 
@@ -235,93 +242,255 @@ Query parameters:
 | `severity` | Filter by severity |
 | `status` | Filter by alert status |
 
+Exact response schema: TBD with owner.
+
 ### POST `/alerts/{id}/ack`
 
 **Owner:** Biswabandita
 
 **Purpose:** Acknowledge an alert.
 
-Response schema: TBD.
+Response schema: TBD with owner.
 
 ---
 
-## 4.7 Anomaly Detection
+## 4.7 Anomaly API
 
-### GET `/anomalies`
+**Endpoint:** `GET /anomalies`
+**Full API path:** `GET /api/anomalies`
+**Owner:** Pavani
+**Status:** Implemented and tested
 
-**Owner:** Pavani  
-**Confirmation:** Endpoint confirmed.
+### Purpose
 
-**Purpose:** Retrieve detected anomalies with optional filters.
+Returns detected anomalies by combining live anomaly detection results with previously stored anomaly records.
 
-Query parameters:
+### Query Parameters
 
 | Parameter | Description |
 |---|---|
-| `asset_id` | Filter by asset |
-| `severity` | Filter by severity |
-| `from` | Start timestamp |
-| `to` | End timestamp |
+| `asset_id` | Filter anomalies by asset ID. |
+| `severity` | Filter by severity level. |
+| `from` | Start date/time for stored anomaly records. |
+| `to` | End date/time for stored anomaly records. |
 
-Expected response fields:
+**Note:** The `from` and `to` filters apply to stored anomaly records. Live anomalies are calculated using recent sensor readings.
 
-- Anomaly score
-- Severity
-- Anomaly type
-- Features used for detection
-
-Response structure – illustrative, to be confirmed by Pavani:
+### Response Example
 
 ```json
 {
   "anomalies": [
     {
-      "asset_id": "PL-3",
-      "score": 0.92,
+      "asset_id": "P-101",
+      "score": 0.95,
       "severity": "critical",
-      "type": "leak",
-      "features": {}
+      "type": "high_vibration",
+      "features": {
+        "vibration": 10.1,
+        "if_score": 57.0,
+        "rule_score": 95.0
+      },
+      "detected_at": "2026-12-18T10:30:00+00:00",
+      "source": "live",
+      "recommended_action": "Check bearings and alignment; plan a bearing replacement.",
+      "sop": "SOP-MT-01"
     }
-  ]
+  ],
+  "count": 1,
+  "detector": "Isolation Forest + baseline rules + SOP-SF-01 limits + mass balance"
 }
 ```
+
+*Example values are illustrative. Actual response values depend on sensor readings and detected anomalies.*
+
+### Response Fields
+
+| Field | Description |
+|---|---|
+| `asset_id` | Unique asset identifier. |
+| `score` | Anomaly score between 0 and 1 in the API response. |
+| `severity` | `low`, `medium`, `high` or `critical` (lowercase). |
+| `type` | Detected anomaly category. |
+| `features` | Supporting detection details. |
+| `detected_at` | Detection timestamp. |
+| `source` | Indicates whether the record is live or stored. |
+| `recommended_action` | Suggested action for live anomalies, when available. |
+| `sop` | Relevant safety procedure, when available. |
+| `count` | Number of returned anomalies. |
+| `detector` | Detection methods used by the system. |
+
+Stored anomaly records may not contain `recommended_action` or `sop`.
+
+### Detection Logic
+
+The anomaly engine combines:
+
+1. Isolation Forest model scores.
+2. Asset baseline and sensor deviation rules.
+3. Critical safety limits.
+4. Pipeline leak and blockage detection.
+
+The engine combines the applicable detection results to produce an anomaly score and severity.
+
+The internal anomaly score uses a 0–100 scale. The API response exposes the score on a 0–1 scale.
+
+An anomaly is flagged when the configured threshold is reached for consecutive readings or when a critical score or safety condition is detected.
+
+**Implementation detail:** The current live anomaly engine uses a score threshold of 60 for three consecutive readings, or a latest score of at least 90.
+
+### Anomaly Score Thresholds
+
+The following thresholds are expressed on the API's 0–1 score scale:
+
+| Score | Severity |
+|---|---|
+| Below 0.60 | Normal |
+| 0.60–0.69 | Low |
+| 0.70–0.79 | Medium |
+| 0.80–0.89 | High |
+| 0.90 and above | Critical |
+
+### Heatmap Endpoint
+
+**Endpoint:** `GET /anomalies/heatmap`
+**Full API path:** `GET /api/anomalies/heatmap`
+
+Returns anomaly scores grouped by asset and time.
+
+**Query Parameter:**
+
+| Parameter | Description |
+|---|---|
+| `hours` | Number of historical hours to retrieve. Allowed range: 1–168. Default: 24. |
+
+**Response Fields:**
+
+- `hours`: Requested historical time range.
+- `assets`: Asset information.
+- `cells`: Asset and time-based anomaly score cells.
+- `data_until`: Latest data timestamp.
+
+### Implementation Status
+
+| API | Implementation |
+|---|---|
+| `GET /anomalies` | Combines live anomaly results and stored anomaly records, with optional asset and severity filters. |
+| `GET /anomalies/heatmap` | Returns asset-wise anomaly scores over the requested time range. |
 
 ---
 
 ## 4.8 Pipeline Flow Assurance
 
-### GET `/pipeline/status`
+**Endpoint:** `GET /pipeline/status`
+**Full API path:** `GET /api/pipeline/status`
+**Owner:** Pavani
+**Status:** Implemented and tested
 
-**Owner:** Pavani  
-**Confirmation:** Endpoint confirmed.
+### Purpose
 
-**Purpose:** Retrieve the current status of each pipeline segment.
+Monitors pipeline flow conditions and detects possible leaks, blockages, pressure abnormalities and temperature irregularities using sensor readings and mass-balance calculations.
 
-Expected response fields:
-
-- Segment identifier
-- Inlet flow
-- Outlet flow
-- Pressure drop
-- Segment state
-- Leak position
-
-Response structure – illustrative, to be confirmed by Pavani:
+### Response Example
 
 ```json
 {
   "segments": [
     {
-      "segment_id": "SEG-01",
+      "segment_id": "PL-3",
+      "name": "Pipeline Segment 3",
       "flow_in": 120.5,
       "flow_out": 110.2,
-      "pressure_drop": 5.4,
-      "state": "warning",
-      "leak_position": null
+      "inlet_pressure": 47.0,
+      "outlet_pressure": 42.0,
+      "pressure_drop": 5.0,
+      "flow_loss_pct": 8.55,
+      "flow_imbalance_pct": 8.55,
+      "temperature": 54.0,
+      "state": "leak",
+      "leak_position": 0.5,
+      "severity": "Critical",
+      "issues": [
+        {
+          "type": "pipeline_leak",
+          "severity": "Critical",
+          "message": "Sustained flow imbalance detected with falling outlet pressure.",
+          "flow_imbalance_pct": 8.55
+        },
+        {
+          "type": "heating_irregularity",
+          "severity": "Low",
+          "message": "Pipeline temperature is above the normal operating band."
+        }
+      ],
+      "ts": "2026-12-18T10:30:00"
     }
-  ]
+  ],
+  "checked_at": "2026-12-18T10:30:00"
 }
 ```
+
+*Example values are illustrative. Actual values depend on the latest pipeline sensor readings and detection results. Leak detection requires the configured sustained-condition checks. The leak position is an estimate, not a direct measurement.*
+
+### Response Fields
+
+| Field | Description |
+|---|---|
+| `segment_id` | Unique pipeline segment identifier. |
+| `name` | Pipeline segment name. |
+| `flow_in` | Incoming flow measurement. |
+| `flow_out` | Outgoing flow measurement. |
+| `inlet_pressure` | Pressure at the pipeline inlet. |
+| `outlet_pressure` | Pressure at the pipeline outlet. |
+| `pressure_drop` | Difference between inlet and outlet pressure. |
+| `flow_loss_pct` | Calculated flow loss percentage. |
+| `flow_imbalance_pct` | Calculated difference between inlet and outlet flow. |
+| `temperature` | Latest pipeline temperature. |
+| `state` | Current pipeline state, such as normal, warning, leak or blockage. |
+| `leak_position` | Estimated leak location along the segment. |
+| `severity` | Overall issue severity. |
+| `issues` | Detected pipeline issues and their details. |
+| `ts` | Latest sensor reading timestamp. |
+| `checked_at` | Time at which pipeline status was checked. |
+
+### Detection Logic
+
+**1. Pipeline Leak Detection**
+
+- Checks the difference between inlet and outlet flow.
+- Detects flow imbalance above 5%.
+- Checks whether outlet pressure is falling.
+- Requires sustained conditions for approximately 10 seconds.
+- Assigns higher severity when the imbalance is more significant or a critical pressure limit is crossed.
+
+**2. Pipeline Blockage Detection**
+
+- Checks for increased inlet pressure.
+- Checks for a pressure drop across the pipeline.
+- Checks for reduced flow.
+- Assigns severity based on pressure and flow conditions.
+
+**3. Temperature Monitoring**
+
+- Normal operating temperature range: 40–52°C.
+- Detects temperature above the normal operating range.
+- Checks for possible heater faults at higher temperatures.
+- Applies critical temperature alerts when configured limits are exceeded.
+
+**4. Critical Pressure Monitoring**
+
+- Checks inlet and outlet pressure against configured safety limits.
+- Generates critical issues when safety limits are crossed.
+
+### Pipeline Status
+
+The API combines pipeline detector results with plant mass-balance calculations to determine the final segment state and severity.
+
+### Implementation Status
+
+| API | Implementation |
+|---|---|
+| `GET /pipeline/status` | Combines pipeline detector results and plant mass-balance calculations. Returns segment_id, name, flow_in, flow_out, inlet/outlet pressure, pressure_drop, flow_loss_pct, flow_imbalance_pct, temperature, state, leak_position, severity, issues and ts. Owner: Pavani. |
 
 ---
 
@@ -333,9 +502,19 @@ Response structure – illustrative, to be confirmed by Pavani:
 
 **Purpose:** Retrieve failure predictions and remaining useful life for each asset.
 
-Response: `{ "predictions": [ ... one per machine, highest risk first ... ], "model_version": "pdm-..." }`.
-Each prediction has `failure_prob`, `rul_hours`, `risk`, `decided_by`, `limit_breaches`,
-`top_reasons` (numeric `impact`), `recommendation` (action, priority P1–P4, SOP, window).
+Response structure:
+
+`{ "predictions": [ ... one per machine, highest risk first ... ], "model_version": "pdm-..." }`
+
+Each prediction has:
+
+- `failure_prob`
+- `rul_hours`
+- `risk`
+- `decided_by`
+- `limit_breaches`
+- `top_reasons` (numeric `impact`)
+- `recommendation` (action, priority P1–P4, SOP, window)
 
 **Status:** Done. Full JSON with field meanings: [ml_outputs.md](ml_outputs.md#1-prediction-get-apimaintenancepredictions).
 
@@ -353,25 +532,32 @@ Query parameters:
 
 | Parameter | Description |
 |---|---|
-| `horizon` | Forecast period: `24h`, `72h`, `7d` (default), up to `14d` |
+| `horizon` | Forecast period: `24h`, `72h`, `7d` (default), up to `14d`. |
 
-Response: `points[]` (`ds`, `yhat`, `yhat_lower`, `yhat_upper`), `actual[]`, `peak_warnings[]`,
-`summary` (avg/peak kW, kWh, ₹ cost), `mape`, `model_version`, `data_source`.
+Response fields:
+
+- `points[]` (`ds`, `yhat`, `yhat_lower`, `yhat_upper`)
+- `actual[]`
+- `peak_warnings[]`
+- `summary` (average/peak kW, kWh, ₹ cost)
+- `mape`
+- `model_version`
+- `data_source`
 
 **Status:** Done. Full JSON: [ml_outputs.md](ml_outputs.md#2-energy-forecast-get-apiforecastenergyhorizon7d).
 
 ---
 
-## 4.10a ML models
+## 4.10a ML Models
 
 **Owner:** Kuheli
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/ml/metrics` | none | Model card: versions, F1/precision/recall/AUC, RUL MAE, forecast MAPE (holdout + live check), AI4I baseline |
-| GET | `/ml/status` | none | Scheduler jobs (last run, failures) and model load times |
-| POST | `/ml/retrain` | manager JWT | Body `{"target": "all" \| "maintenance" \| "forecast"}` → 202, retrains in the background, hot-swaps the models. 401 / 403 / 409 / 422 |
-| GET | `/ml/retrain` | none | Progress and result of the last retrain |
+| GET | `/ml/metrics` | None | Model card: versions, F1/precision/recall/AUC, RUL MAE, forecast MAPE (holdout + live check), AI4I baseline. |
+| GET | `/ml/status` | None | Scheduler jobs (last run, failures) and model load times. |
+| POST | `/ml/retrain` | Manager JWT | Body `{"target": "all" \| "maintenance" \| "forecast"}` → 202, retrains in the background, hot-swaps the models. Possible errors: 401 / 403 / 409 / 422. |
+| GET | `/ml/retrain` | None | Progress and result of the last retrain. |
 
 **Status:** Done. Examples: [ml_outputs.md](ml_outputs.md#3-retrain-post-apimlretrain-manager-only).
 
@@ -381,7 +567,7 @@ Response: `points[]` (`ds`, `yhat`, `yhat_lower`, `yhat_upper`), `actual[]`, `pe
 
 ### GET `/analytics/kpis`
 
-**Owner:** Ravali  
+**Owner:** Ravali
 **Confirmation:** Confirmed.
 
 **Purpose:** Retrieve plant-level and asset-level KPI calculations.
@@ -404,7 +590,7 @@ Suggested optional filters, subject to implementation:
 
 ### GET `/analytics/trends`
 
-**Owner:** Ravali  
+**Owner:** Ravali
 **Confirmation:** Confirmed.
 
 **Purpose:** Retrieve aggregated historical trends.
@@ -425,7 +611,7 @@ Suggested optional filters:
 
 ### GET `/analytics/history-compare`
 
-**Owner:** Ravali  
+**Owner:** Ravali
 **Confirmation:** Confirmed.
 
 **Purpose:** Compare two selected historical periods.
@@ -443,11 +629,11 @@ Suggested optional filters:
 - `end_date`
 - `interval`
 
-The exact representation of the two comparison periods must be finalized with Ravali.
+The exact representation of the two comparison periods must be finalized with Ravali. The implementation notes currently specify `a_start`, `a_end`, `b_start` and `b_end` as ISO timestamps.
 
 ### GET `/analytics/energy-insights`
 
-**Owner:** Ravali  
+**Owner:** Ravali
 **Confirmation:** Confirmed.
 
 **Purpose:** Retrieve energy usage insights and identify potential energy waste.
@@ -471,7 +657,7 @@ Suggested optional filters:
 
 ### GET `/reports/export`
 
-**Owner:** Ravali  
+**Owner:** Ravali
 **Confirmation:** Confirmed.
 
 **Purpose:** Generate and download analytics reports.
@@ -485,23 +671,26 @@ Query parameters:
 | `start_date` | Optional start date |
 | `end_date` | Optional end date |
 
-Supported formats:
+Expected formats:
 
 - CSV
 - PDF
 
-Expected behavior:
+**Current implementation behavior:**
 
-- CSV: Download report as a CSV file.
-- PDF: Download a one-page daily PDF report.
+- CSV: Backend generates a daily per-asset CSV file.
+- PDF: The backend currently returns HTTP 501. The frontend handles one-page PDF generation through browser printing.
 
-The response should return a downloadable file. Exact content type and error behavior must be confirmed during implementation.
+The final PDF export behavior and response content type must be confirmed before the contract is frozen.
 
 ---
 
 ## 4.13 AI Copilot
 
-**Owner:** Kuheli. LLM: Google Gemini (free tier), via LangChain. Knowledge base: SOP documents in `backend/copilot/knowledge_base/` (RAG with ChromaDB).
+**Owner:** Kuheli.
+
+**LLM:** Google Gemini (free tier), via LangChain.
+**Knowledge base:** SOP documents in `backend/copilot/knowledge_base/` using RAG with ChromaDB.
 
 ### POST `/copilot/chat`
 
@@ -513,49 +702,80 @@ Request:
 {
   "question": "What happened at PL-3 and what should we do?",
   "asset_id": "PL-3",
-  "history": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}],
+  "history": [
+    {
+      "role": "user",
+      "content": "..."
+    },
+    {
+      "role": "assistant",
+      "content": "..."
+    }
+  ],
   "stream": true
 }
 ```
 
 | Field | Type | Notes |
 |---|---|---|
-| `question` | string, 1–1000 chars | required |
-| `asset_id` | string or null | optional focus asset; unknown id → 422 |
-| `history` | list, max 20 | previous turns; the last 6 are used |
+| `question` | string, 1–1000 chars | Required |
+| `asset_id` | string or null | Optional focus asset; unknown ID → 422 |
+| `history` | list, max 20 | Previous turns; the last 6 are used |
 | `stream` | bool, default `true` | `false` returns the final JSON only |
 
-**Streamed response** (`stream: true`): `text/event-stream` (Server-Sent Events). Each event is `event: <type>` + `data: <json>`:
+**Streamed response (`stream: true`):**
 
-| type | data | when |
+Content type: `text/event-stream` (Server-Sent Events).
+
+Each event contains `event: <type>` and `data: <json>`.
+
+| Type | Data | When |
 |---|---|---|
-| `sources` | `{"sources": [Source]}` | first, before any text (show source chips) |
-| `tool` | `{"name": "get_active_alerts", "args": {"asset_id": "PL-3"}}` | each live-data call |
-| `token` | `{"text": "..."}` | answer text, append in order |
-| `done` | `{"answer", "sources", "tools_used", "degraded"}` | last event |
-| `error` | `{"message": "..."}` | stream failed after it started |
+| `sources` | `{"sources": [Source]}` | First, before any text; show source chips. |
+| `tool` | `{"name": "get_active_alerts", "args": {"asset_id": "PL-3"}}` | Each live-data call. |
+| `token` | `{"text": "..."}` | Answer text; append in order. |
+| `done` | `{"answer": "...", "sources": [], "tools_used": [], "degraded": false}` | Last event. |
+| `error` | `{"message": "..."}` | Stream failed after it started. |
 
-Source:
+Source example:
 
 ```json
-{"ref": 1, "doc_id": "SOP-PL-01", "title": "Pipeline Leak Response", "section": "Immediate actions (first 5 minutes)", "source": "pipeline_leak_response.md", "score": 0.78}
+{
+  "ref": 1,
+  "doc_id": "SOP-PL-01",
+  "title": "Pipeline Leak Response",
+  "section": "Immediate actions (first 5 minutes)",
+  "source": "pipeline_leak_response.md",
+  "score": 0.78
+}
 ```
 
 The answer cites sources as `[1]`, `[2]` (matching `ref`) and marks live numbers with `(live)`.
 
-**Non-streamed response** (`stream: false`): the `done` payload:
+**Non-streamed response (`stream: false`):**
+
+The final `done` payload:
 
 ```json
-{"answer": "...", "sources": [], "tools_used": ["get_active_alerts"], "degraded": false}
+{
+  "answer": "...",
+  "sources": [],
+  "tools_used": ["get_active_alerts"],
+  "degraded": false
+}
 ```
 
-`degraded: true` means Gemini was unavailable (no key, free-tier quota, timeout); the answer then lists live alerts and the best-matching SOP steps instead. Off-topic questions get "I don't know..." without calling Gemini.
+`degraded: true` means Gemini was unavailable (no key, free-tier quota, timeout). The answer then lists live alerts and the best-matching SOP steps instead.
 
-Errors: 422 invalid request, 503 Copilot not ready (knowledge base not built or extras not installed).
+Off-topic questions get `"I don't know..."` without calling Gemini.
+
+**Errors:** 422 invalid request, 503 Copilot not ready (knowledge base not built or extras not installed).
 
 ### POST `/copilot/explain-alert/{id}`
 
-Explain one alert. Query `refresh=true` skips the cache.
+Explain one alert. Query parameter `refresh=true` skips the cache.
+
+Example response:
 
 ```json
 {
@@ -564,7 +784,11 @@ Explain one alert. Query `refresh=true` skips the cache.
   "severity": "critical",
   "cause": "Outlet flow 12% lower than inlet for 14 s with falling pressure (live): likely leak.",
   "risk": "Oil release, fire and environmental risk. Act immediately.",
-  "steps": ["Isolate PL-3 block valves [1]", "Reduce P-101/P-102 speed [1]", "Dispatch field crew to ~60% along PL-3 [1]"],
+  "steps": [
+    "Isolate PL-3 block valves [1]",
+    "Reduce P-101/P-102 speed [1]",
+    "Dispatch field crew to approximately 60% along PL-3 [1]"
+  ],
   "sources": [],
   "degraded": false,
   "cached": false
@@ -575,29 +799,52 @@ Errors: 404 alert not found, 503 Copilot not ready.
 
 ### GET `/copilot/suggestions`
 
-`{"suggestions": ["What happened at PL-3 and what should we do?", "..."]}`: questions about current high/critical alerts first, then general ones.
+Example response:
+
+```json
+{
+  "suggestions": [
+    "What happened at PL-3 and what should we do?",
+    "..."
+  ]
+}
+```
+
+Questions about current high/critical alerts appear first, followed by general questions.
 
 ### GET `/copilot/status`
 
-`{"llm_provider": "gemini", "model": "gemini-flash-lite-latest", "llm_configured": true, "knowledge_base_ready": true, "chunks": 71}`
+Example response:
+
+```json
+{
+  "llm_provider": "gemini",
+  "model": "gemini-flash-lite-latest",
+  "llm_configured": true,
+  "knowledge_base_ready": true,
+  "chunks": 71
+}
+```
 
 ---
 
-### Implementation status (9 Dec 2026, Kuheli)
+### Implementation Status (9 Dec 2026, Kuheli)
 
-Interim implementations so the UI runs on real data; the owners can replace the logic behind the same routes.
+Interim implementations allow the UI to run on real data. Owners may replace the underlying logic while keeping the agreed routes, subject to contract review.
 
 | Route | Implementation |
 |---|---|
-| `GET /anomalies?asset_id&severity&from&to` | `app/api/anomalies.py`: rule-based score from each asset's baseline + pipeline mass balance, score 0–1, severity bands 0.6 low / 0.7 medium / 0.8 high / 0.9 critical; also returns rows stored in the `anomalies` table (`source: "stored"`). Owner Pavani. |
-| `GET /anomalies/heatmap?hours=24` | Extension: `{hours[], assets[], cells[[x, y, max_score]]}` over the last hours of data. |
-| `GET /pipeline/status` | `app/api/pipeline.py`: `{segments:[{segment_id, flow_in, flow_out, inlet_pressure, outlet_pressure, pressure_drop, flow_loss_pct, state: normal/warning/leak/blockage, leak_position 0–1}]}`. Owner Pavani. |
-| `GET /maintenance/predictions` | `ml.maintenance.service.predict_all` → `{predictions:[{asset_id, failure_prob, rul_hours, risk, top_reasons, recommendation, model_version}]}`; 503 if models are not trained. |
-| `GET /forecast/energy?horizon=7d` | `ml.forecasting.service.get_energy_forecast` (`24h`, `3d`, `7d`); 503 if the model is missing. |
-| `GET /analytics/kpis`, `/trends`, `/history-compare`, `/energy-insights` | `app/api/analytics.py` from the readings + alerts tables. `history-compare` takes `a_start, a_end, b_start, b_end` (ISO). Owner Ravali. |
-| `GET /reports/export?format=csv` | Daily per-asset CSV. `format=pdf` returns 501: the frontend prints a 1-page PDF in the browser. |
-| `POST /copilot/chat` | New optional `live_context: {source: "simulator" \| "demo_fault", readings[], alerts[]}`: values the dashboard shows from its simulator or a browser-simulated Demo Mode fault. |
-| `POST /copilot/explain-alert` | Same answer as `/explain-alert/{id}` for an alert sent in the body (alerts that only exist in the browser). |
+| `GET /anomalies?asset_id&severity&from&to` | `app/api/anomalies.py`: combines live anomalies from the anomaly engine with stored anomaly records. Live detection uses Isolation Forest, baseline rules, SOP-SF-01 critical limits and pipeline leak/blockage detection. Returns score 0–1, severity, type, features, detection time and source. Live anomalies may also include `recommended_action` and `sop`. Owner: Pavani. |
+| `GET /anomalies/heatmap?hours=24` | Returns `hours`, `assets`, `cells` and `data_until` for the requested historical period. |
+| `GET /pipeline/status` | `app/api/pipeline.py`: combines pipeline detector results and plant mass-balance calculations. Returns segment information, flow and pressure measurements, flow loss, state, leak position, severity and issues. Owner: Pavani. |
+| `GET /maintenance/predictions` | `ml.maintenance.service.predict_all` → predictions with asset ID, failure probability, RUL, risk, reasons, recommendation and model version. Returns 503 if models are not trained. |
+| `GET /forecast/energy?horizon=7d` | `ml.forecasting.service.get_energy_forecast`; supported horizons include `24h`, `3d` and `7d`. Returns 503 if the model is missing. |
+| `GET /analytics/kpis`, `/trends`, `/history-compare`, `/energy-insights` | `app/api/analytics.py` uses readings and alerts tables. `history-compare` takes `a_start`, `a_end`, `b_start`, `b_end` (ISO timestamps). Owner: Ravali. |
+| `GET /reports/export?format=csv` | Generates a daily per-asset CSV. `format=pdf` currently returns 501; the frontend prints a one-page PDF in the browser. |
+| `POST /copilot/chat` | Supports an optional `live_context` object containing `source` (`simulator` or `demo_fault`), `readings[]` and `alerts[]` from the dashboard simulator or browser-simulated Demo Mode fault. |
+| `POST /copilot/explain-alert` | Supports explaining an alert sent in the request body, including alerts that exist only in the browser. This is separate from the path-based `/copilot/explain-alert/{id}` endpoint and must be confirmed with the owner. |
+
+---
 
 ## 5. Error Handling
 
@@ -613,6 +860,8 @@ Use appropriate HTTP status codes consistently.
 | 404 | Resource not found |
 | 422 | Request validation failed |
 | 500 | Internal server error |
+| 501 | Requested functionality is not implemented |
+| 503 | Service temporarily unavailable |
 
 Exact error response JSON structure: TBD with backend owner.
 
@@ -628,14 +877,14 @@ Exact error response JSON structure: TBD with backend owner.
 | Live data | Biswabandita | `/ws/live` | Pending |
 | Demo | Biswabandita | `/demo/inject-fault`, `/demo/reset` | Pending |
 | Alerts | Biswabandita | `/alerts`, `/alerts/{id}/ack` | Pending |
-| Anomaly Detection | Pavani | `/anomalies` | Confirmed |
+| Anomaly Detection | Pavani | `/anomalies`, `/anomalies/heatmap` | Confirmed |
 | Pipeline Assurance | Pavani | `/pipeline/status` | Confirmed |
 | Predictive Maintenance | Kuheli | `/maintenance/predictions` | Done |
 | Energy Forecast | Kuheli | `/forecast/energy` | Done |
 | ML models | Kuheli | `/ml/metrics`, `/ml/status`, `/ml/retrain` | Done |
 | Analytics | Ravali | `/analytics/kpis`, `/analytics/trends`, `/analytics/history-compare`, `/analytics/energy-insights` | Confirmed |
 | Reports | Ravali | `/reports/export` | Confirmed |
-| AI Copilot | Kuheli | `/copilot/chat`, `/copilot/explain-alert/{id}` | Owner: Kuheli |
+| AI Copilot | Kuheli | `/copilot/chat`, `/copilot/explain-alert/{id}`, `/copilot/suggestions`, `/copilot/status` | Owner: Kuheli |
 
 ---
 
@@ -654,18 +903,21 @@ Exact error response JSON structure: TBD with backend owner.
 
 Before freezing this contract, the team must finalize:
 
-- Exact request and response JSON schemas.
+- Exact request and response JSON schemas for endpoints still marked TBD.
 - Field data types and nullable fields.
 - Authentication and role permissions for each endpoint.
 - Error response structure.
 - Pagination requirements, if needed.
 - WebSocket event payload schemas for all event types.
 - Exact analytics filter applicability and comparison-period parameters.
+- Consistent severity casing across API responses.
+- UTC timezone handling for all timestamps.
+- Final Copilot alert-explanation route behavior.
 
 **Contract freeze:** Only after all endpoint owners have reviewed and approved the final schemas.
 
 ---
 
-**Maintained by:** Kuheli Bera  
-**Project:** PetroSense AI  
+**Maintained by:** Kuheli Bera
+**Project:** PetroSense AI
 **Document:** `docs/api.md`

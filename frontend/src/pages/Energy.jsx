@@ -132,7 +132,7 @@ export default function Energy() {
         <Item>
           <Card className="h-full p-5" glow={perDay > 0 ? '#12B886' : undefined}>
             <p className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-600">Money you can save <SourceBadge source={insightSource} /></p>
-            <p className="mt-3 font-mono text-4xl font-semibold text-[#12B886]">₹<CountUp value={perDay} /><span className="text-base text-slate-500"> / day</span></p>
+            <p className="mt-3 font-mono text-4xl font-semibold text-ok">₹<CountUp value={perDay} /><span className="text-base text-slate-500"> / day</span></p>
             <p className="mt-1 text-xs text-slate-500">≈ {fmtInr(perDay * 30)} per month if the waste below is fixed</p>
             <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
               Lost so far today: <span className="text-base text-slate-900"><SavedCounter perDay={perDay} /></span>
@@ -147,7 +147,7 @@ export default function Energy() {
             ) : (
               <div className="grid gap-3 p-4 sm:grid-cols-2">
                 {insights.waste.map((w) => (
-                  <div key={w.asset_id} className="rounded-xl border border-[#F59F00]/30 bg-[#F59F00]/[0.06] p-3">
+                  <div key={w.asset_id} className="rounded-xl border border-medium/30 bg-medium/6 p-3">
                     <p className="text-sm font-medium text-slate-900"><span className="font-mono text-xs text-indigo-600">{w.asset_id}</span> {w.name}</p>
                     <p className="mt-1 text-xs text-slate-600">{w.reason}</p>
                     <div className="mt-2 flex items-end justify-between">
