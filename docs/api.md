@@ -83,12 +83,12 @@ All HTTP paths below are relative to the `/api` base path unless a full path is 
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| POST | `/auth/register` | None | JSON `full_name`, `email`, `password` (8 to 128 characters). Creates an **operator** and signs it in (201). Errors: 403 sign-up closed, 409 email already used, 422 invalid input. |
+| POST | `/auth/register` | None | JSON `full_name`, `email`, `password` (8 to 128 characters), `accept_terms: true`. Creates an **operator** (201) and returns the profile without a token: sign in next. Errors: 403 sign-up closed, 409 email already used, 422 invalid input. |
 | POST | `/auth/login` | None | Form fields `username` (the email) and `password`. Errors: 401 wrong email or password, 403 inactive. |
 | GET | `/auth/me` | JWT | The signed-in user. 401 if the token expired or the account is gone. |
 | GET | `/audit?limit=100` | Manager JWT | Audit log, newest first. |
 
-Response of register and login:
+Response of login (register returns the same without the two token fields):
 
 ```json
 {
@@ -103,7 +103,7 @@ Response of register and login:
 
 Roles: `operator` (sign-up) and `manager` (created from `MANAGER_EMAIL` / `MANAGER_PASSWORD`).
 
-**Login required:** `POST /alerts/{id}/ack`, `POST /alerts/{id}/resolve`, `POST /demo/inject-fault`, `POST /demo/reset`. Guests can read every page.
+**Login required:** every endpoint except `/health`, `/auth/register` and `/auth/login`. Send `Authorization: Bearer <access_token>`.
 
 What is stored in each table: [database.md](database.md).
 
@@ -119,12 +119,14 @@ What is stored in each table: [database.md](database.md).
 
 Expected response fields:
 
-- Asset ID
-- Asset name
-- Status
-- Health score
-
-Exact JSON schema: TBD with owner.
+```json
+[
+  {
+    "id": "P-101", "name": "Crude Feed Pump A", "asset_type": "pump", "location": "Unit 1 - Crude Feed",
+    "status": "normal", "health_score": 100.0, "metadata": {"baseline": {"temperature": 62.0}}
+  }
+]
+```
 
 ---
 
@@ -136,7 +138,7 @@ Exact JSON schema: TBD with owner.
 
 **Purpose:** Retrieve the latest sensor reading for every asset.
 
-Response fields and sensor schema: TBD with owner.
+Returns one object per asset with all sensor fields of [data_dictionary.md](data_dictionary.md).
 
 ### GET `/readings/history`
 
@@ -165,33 +167,32 @@ Exact response schema: TBD with owner.
 
 **Owner:** Biswabandita
 
-**Purpose:** Stream real-time sensor readings, anomalies, alerts and predictions.
+**Purpose:** Push the latest reading of every asset every 2 seconds.
 
-Supported event types:
+A browser cannot send an `Authorization` header with a WebSocket, so the first message must be the token:
 
-- `reading`
-- `anomaly`
-- `alert`
-- `prediction`
+```json
+{"token": "<access_token>"}
+```
 
-Example message:
+Without a valid token the server closes the socket with code `4401`. Then it sends:
 
 ```json
 {
-  "type": "alert",
-  "data": {
-    "id": 412,
-    "asset_id": "PL-3",
-    "severity": "critical",
-    "title": "Possible leak",
-    "message": "Outlet flow 12% lower than inlet for 14 s",
-    "action": "Isolate PL-3 valves, dispatch field crew",
-    "ts": "2026-12-22T11:04:09Z"
-  }
+  "type": "sensor_update",
+  "count": 8,
+  "data": [
+    {
+      "asset_id": "PL-3", "asset_name": "Transfer Pipeline South", "timestamp": "2026-12-22T11:04:09+00:00",
+      "temperature": 44.1, "pressure": 48.2, "flow_rate": 699.0, "vibration": 0.5, "power_kw": null,
+      "inlet_pressure": 49.1, "outlet_pressure": 47.2, "inlet_flow": 700.8, "outlet_flow": 697.9,
+      "fault_label": "normal"
+    }
+  ]
 }
 ```
 
-The message above follows the example provided in the project plan. Exact payload schemas for all event types must be confirmed with the backend owner.
+Alerts, anomalies and predictions come from their REST endpoints.
 
 ---
 
@@ -201,25 +202,24 @@ The message above follows the example provided in the project plan. Exact payloa
 
 **Owner:** Biswabandita
 
-**Purpose:** Start a simulated fault for demonstration and testing.
-
-Request body:
+**Purpose:** Start a simulated fault. It stays until `/demo/reset`.
 
 ```json
-{
-  "asset_id": "PL-3",
-  "fault_type": "leak",
-  "duration_s": 30
-}
+{"asset_id": "PL-3", "fault_type": "pipeline_leak"}
 ```
 
-### POST `/demo/reset`
+| `fault_type` | Assets |
+|---|---|
+| `pipeline_leak` | pipelines |
+| `high_pressure` (blockage on a pipeline), `high_temperature`, `high_vibration`, `stuck_sensor` | all |
+| `energy_spike` | assets with a power sensor |
 
-**Owner:** Biswabandita
+Stores the reading, the anomaly and an alert, and returns `alert_id`, `severity` and `anomaly_result`. If the same
+alert is already open, its id is returned and no second alert is made. Errors: 400 fault not supported on this asset, 404 unknown asset.
 
-**Purpose:** Reset the simulated fault and return the system to normal operation.
+### POST `/demo/reset?asset_id=PL-3`
 
-Exact request and response schema: TBD with owner.
+**Purpose:** Back to normal. Writes a normal reading and resolves the open alerts of that asset (`alerts_resolved`).
 
 ---
 
@@ -229,24 +229,32 @@ Exact request and response schema: TBD with owner.
 
 **Owner:** Biswabandita
 
-**Purpose:** Retrieve alerts with optional filters.
+**Purpose:** All alerts, newest first. Optional `status`: `open`, `ack` or `resolved`.
 
-Query parameters:
+```json
+{
+  "id": 412, "asset_id": "PL-3", "created_at": "2026-12-22T11:04:09Z", "severity": "critical", "status": "open",
+  "alert_type": "pipeline_leak", "title": "Possible pipeline leak",
+  "message": "Outlet flow 617 m³/h is 12.0% lower than inlet flow 701 m³/h.",
+  "recommended_action": "Isolate the segment valves and send a field crew. (SOP-PL-01)",
+  "email_sent": true, "acknowledged_by": null, "acknowledged_at": null,
+  "resolved_by": null, "resolved_at": null, "resolution_note": null
+}
+```
 
-| Parameter | Description |
-|---|---|
-| `severity` | Filter by severity |
-| `status` | Filter by alert status |
+### POST `/alerts/{id}/ack` and `/alerts/{id}/resolve`
 
-Exact response schema: TBD with owner.
+Store the signed-in user and the time. Resolve takes `{"resolution_note": "..."}` (optional). 404 unknown alert.
 
-### POST `/alerts/{id}/ack`
+### GET `/alerts/email`
 
-**Owner:** Biswabandita
+`{"enabled": true, "recipients": 2, "missing": []}`. `missing` lists the settings still needed. Never returns addresses.
 
-**Purpose:** Acknowledge an alert.
+### POST `/alerts/email/test`
 
-Response schema: TBD with owner.
+Manager only. Sends one test email. Errors: 400 not set up, 502 the mail server refused it (with the reason).
+
+How alerts are raised: [architecture.md](architecture.md), section 4.
 
 ---
 
@@ -826,7 +834,7 @@ Example response:
 
 ### Implementation Status (9 Dec 2026, Kuheli)
 
-Interim implementations allow the UI to run on real data. Owners may replace the underlying logic while keeping the agreed routes, subject to contract review.
+All routes run on the database.
 
 | Route | Implementation |
 |---|---|
@@ -836,7 +844,7 @@ Interim implementations allow the UI to run on real data. Owners may replace the
 | `GET /maintenance/predictions` | `ml.maintenance.service.predict_all` → predictions with asset ID, failure probability, RUL, risk, reasons, recommendation and model version. Returns 503 if models are not trained. |
 | `GET /forecast/energy?horizon=7d` | `ml.forecasting.service.get_energy_forecast`; supported horizons include `24h`, `3d` and `7d`. Returns 503 if the model is missing. |
 | `GET /analytics/kpis`, `/trends`, `/history-compare`, `/energy-insights` | `app/api/analytics.py` uses readings and alerts tables. `history-compare` takes `a_start`, `a_end`, `b_start`, `b_end` (ISO timestamps). Owner: Ravali. |
-| `GET /reports/export?format=csv` | Generates a daily per-asset CSV. `format=pdf` currently returns 501; the frontend prints a one-page PDF in the browser. |
+| `GET /reports/export?format=csv` | Generates a daily per-asset CSV. `format=pdf` returns 501 by design: the PDF report button opens a print page in the browser. |
 | `POST /copilot/chat` | Supports an optional `live_context` object containing `source` (`simulator` or `demo_fault`), `readings[]` and `alerts[]` from the dashboard simulator or browser-simulated Demo Mode fault. |
 | `POST /copilot/explain-alert` | Supports explaining an alert sent in the request body, including alerts that exist only in the browser. This is separate from the path-based `/copilot/explain-alert/{id}` endpoint and must be confirmed with the owner. |
 
@@ -867,12 +875,12 @@ Exact error response JSON structure: TBD with backend owner.
 
 | Module | Owner | Endpoints | Confirmation |
 |---|---|---|---|
-| Authentication | Biswabandita | `/auth/login` | Pending |
-| Assets | Biswabandita | `/assets` | Pending |
-| Readings | Biswabandita | `/readings/latest`, `/readings/history` | Pending |
-| Live data | Biswabandita | `/ws/live` | Pending |
-| Demo | Biswabandita | `/demo/inject-fault`, `/demo/reset` | Pending |
-| Alerts | Biswabandita | `/alerts`, `/alerts/{id}/ack` | Pending |
+| Authentication | Biswabandita | `/auth/register`, `/auth/login`, `/auth/me`, `/audit` | Done |
+| Assets | Biswabandita | `/assets` | Done |
+| Readings | Biswabandita | `/readings/latest`, `/readings/history` | Done |
+| Live data | Biswabandita | `/ws/live` | Done |
+| Demo | Biswabandita | `/demo/inject-fault`, `/demo/reset` | Done |
+| Alerts | Biswabandita | `/alerts`, `/alerts/{id}/ack`, `/alerts/{id}/resolve`, `/alerts/email` | Done |
 | Anomaly Detection | Pavani | `/anomalies`, `/anomalies/heatmap` | Confirmed |
 | Pipeline Assurance | Pavani | `/pipeline/status` | Confirmed |
 | Predictive Maintenance | Kuheli | `/maintenance/predictions` | Done |

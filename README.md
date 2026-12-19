@@ -377,7 +377,10 @@ Copy `.env.example` to a local env file and fill it in. Real values stay in loca
 | `SMTP_HOST` / `SMTP_PORT` | Mail server | `smtp.gmail.com` / `587` |
 | `SMTP_USER` | Sender Gmail address | |
 | `SMTP_PASSWORD` | 16-character Gmail **App Password** | Not your normal Gmail password |
-| `ALERT_EMAIL_TO` | Alert recipients, comma separated | |
+| `ALERT_EMAIL_TO` | Who receives high and critical alerts, comma separated | Test: `python -m app.services.mailer` |
+| `ALERT_DEDUPE_WINDOW_SECONDS` | Quiet time for the same problem after a resolve | `300` |
+| `SIMULATOR_ENABLED` | Write live sensor readings to the database | `false`; `true` in Docker and on Render |
+| `SIMULATOR_INTERVAL_SECONDS` | Seconds between readings | `1` |
 | `SEED_ON_STARTUP` | Create the 8 assets on start | `true` |
 
 ### Frontend — `frontend/.env.local` (local) or Vercel settings
@@ -402,7 +405,7 @@ Copy `.env.example` to a local env file and fill it in. Real values stay in loca
 |---|---|---|---|
 | Backend | Render + Docker | Kuheli | `backend/Dockerfile`, `render.yaml` |
 | Frontend | Vercel | Shivanshu | `frontend/` |
-| Database | Neon PostgreSQL | Biswabandita | connection string in Render |
+| Database | Neon PostgreSQL | Kuheli | connection string in Render |
 
 Full guide with troubleshooting: [docs/deployment.md](docs/deployment.md).
 
@@ -472,9 +475,12 @@ After the Vercel URL is known, add it to `CORS_ORIGINS` on Render and redeploy t
 
 | Document | What it covers |
 |---|---|
+| [docs/BEGINNER_GUIDE.md](docs/BEGINNER_GUIDE.md) | **Start here:** every page and button, the workflow and the database, in simple words |
 | [docs/architecture.md](docs/architecture.md) | How the parts fit together, the Copilot pipeline, security |
 | [docs/api.md](docs/api.md) | API contract |
 | [docs/anomaly_design.md](docs/anomaly_design.md) | Anomaly and pipeline detection |
+| [docs/data_dictionary.md](docs/data_dictionary.md) | Assets, sensors, units, limits, faults and severities |
+| [docs/database.md](docs/database.md) | What is stored, and for how long |
 | [docs/deployment.md](docs/deployment.md) | Docker Compose, Render, Vercel, troubleshooting |
 | [docs/demo_script.md](docs/demo_script.md) | 12-minute client demo, talking points, backup plan |
 | [docs/release_checklist.md](docs/release_checklist.md) | 22 Dec production release and the v1.0 tag |
@@ -492,7 +498,7 @@ The REST API base prefix is `/api`. All timestamps use ISO 8601 UTC. Interactive
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/health` | Health check (database + asset count) |
-| POST | `/api/auth/register` | Create an operator account |
+| POST | `/api/auth/register` | Create an operator account (then log in) |
 | POST | `/api/auth/login` | User login |
 | GET | `/api/auth/me` | Signed-in user |
 | GET | `/api/audit` | Audit log (manager) |
@@ -505,6 +511,8 @@ The REST API base prefix is `/api`. All timestamps use ISO 8601 UTC. Interactive
 | GET | `/api/alerts` | Retrieve alerts |
 | POST | `/api/alerts/{id}/ack` | Acknowledge an alert |
 | POST | `/api/alerts/{id}/resolve` | Resolve an alert |
+| GET | `/api/alerts/email` | Are alert emails set up? |
+| POST | `/api/alerts/email/test` | Send a test email (manager) |
 | GET | `/api/anomalies` | Anomaly results |
 | GET | `/api/anomalies/heatmap` | Anomaly heatmap |
 | GET | `/api/pipeline/status` | Pipeline status and leak position |
@@ -530,8 +538,8 @@ The REST API base prefix is `/api`. All timestamps use ISO 8601 UTC. Interactive
 | Member | Responsibility | Primary area |
 |---|---|---|
 | Shivanshu | Frontend platform, UI, Digital Twin and Demo Mode; Vercel | `frontend/` |
-| Kuheli | AI Copilot, Predictive Maintenance and Energy Forecasting, Alerts/Energy/Analytics pages, integration, Docker and Render | `backend/copilot/`, `backend/ml/maintenance/`, `backend/ml/forecasting/`, Docker, `render.yaml` |
-| Biswabandita | Simulator, FastAPI core, database and alert engine; Neon | `backend/app/` |
+| Kuheli | AI Copilot, Predictive Maintenance and Energy Forecasting, Alerts/Energy/Analytics pages, accounts, alert engine and emails, Neon, integration, Docker and Render | `backend/copilot/`, `backend/ml/maintenance/`, `backend/ml/forecasting/`, Docker, `render.yaml` |
+| Biswabandita | Simulator, FastAPI core and database | `backend/app/` |
 | Ravali | Analytics, KPIs, reports and data quality | `backend/app/api/analytics.py` |
 | Pavani | Anomaly Detection and Pipeline Flow Assurance | `backend/ml/anomaly/`, `backend/app/services/` |
 
@@ -640,7 +648,8 @@ A task is considered complete when:
 | Predictive maintenance and energy forecast | Built: scheduler, model card, manager retrain, safety limits, 18 tests, soak test ([docs/models.md](docs/models.md)) |
 | AI Copilot with guardrails | Built; 15/15 questions passed on 16 Dec |
 | Docker Compose and Render configuration | Built and tested locally |
-| Email alerts and duplicate-alert suppression | Settings exist; sender still to be merged (Biswabandita) |
+| Accounts: sign up, log in, roles, audit log | Built; every page and API route needs a sign-in |
+| Alert engine, duplicate suppression and emails | Built; emails need `SMTP_*` and `ALERT_EMAIL_TO` |
 | Staging and production deployment | 19 Dec staging, 22 Dec production |
 
 <div align="center">
