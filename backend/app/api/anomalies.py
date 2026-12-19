@@ -36,12 +36,12 @@ def list_anomalies(
     out = []
 
     # Live anomaly detection using the combined anomaly engine.
+    recent = plant.recent_all(db, anomaly_engine.STUCK_READINGS)
     for asset in plant.assets(db):
         if asset_id and asset.id != asset_id:
             continue
 
-        recent = plant.recent(db, asset.id, 3)[::-1]
-        row = anomaly_engine.live_anomaly(asset, recent)
+        row = anomaly_engine.live_anomaly(asset, recent.get(asset.id, []))
 
         if row:
             out.append(row)
@@ -79,7 +79,7 @@ def list_anomalies(
     return {
         "anomalies": out,
         "count": len(out),
-        "detector": "Isolation Forest + baseline rules + SOP-SF-01 limits + mass balance",
+        "detector": "Isolation Forest + baseline rules + SOP-SF-01 limits + mass balance + stuck-sensor check",
     }
 
 
@@ -91,7 +91,9 @@ def heatmap(hours: int = Query(24, ge=1, le=168), db: Session = Depends(get_db))
     slots = [start + timedelta(hours=i) for i in range(hours)]
     assets = plant.assets(db)
     by_id = {a.id: a for a in assets}
-    rows = db.scalars(select(Reading).where(Reading.ts >= start).order_by(Reading.ts)).all()
+    # plain columns, not objects: 24 hours can be 40,000 readings
+    columns = [getattr(Reading, name) for name in ("asset_id", "ts", *plant.METRICS, "inlet_flow", "outlet_flow")]
+    rows = db.execute(select(*columns).where(Reading.ts >= start)).all()
     best: dict[tuple[int, int], float] = {}
     index = {a.id: i for i, a in enumerate(assets)}
 

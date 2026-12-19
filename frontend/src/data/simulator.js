@@ -1,13 +1,13 @@
 // Client-side plant simulator. Used when the backend is offline or the user picks
-// "Simulator" in Demo Mode, and to overlay Demo Mode faults the backend cannot inject yet.
+// "Simulator" in Demo Mode, and to overlay a Demo Mode fault if the backend could not inject it.
 
 export const FAULTS = {
   leak: { label: 'Pipeline leak', target: 'PL-3', backend: 'pipeline_leak', hint: 'Outlet flow drops ~12 %, pressure falls' },
   blockage: { label: 'Blockage', target: 'PL-1', backend: 'high_pressure', hint: 'Pressure up, flow down' },
   overheating: { label: 'Overheating', target: 'H-301', backend: 'high_temperature', hint: 'Temperature climbs fast' },
   bearing_wear: { label: 'Bearing wear', target: 'P-101', backend: 'high_vibration', hint: 'Vibration rises, temp follows' },
-  stuck_sensor: { label: 'Stuck sensor', target: 'C-201', backend: null, hint: 'Temperature reading freezes' },
-  energy_spike: { label: 'Energy spike', target: 'M-401', backend: null, hint: 'Power +25 % with no flow change' },
+  stuck_sensor: { label: 'Stuck sensor', target: 'C-201', backend: 'stuck_sensor', hint: 'Temperature reading freezes' },
+  energy_spike: { label: 'Energy spike', target: 'M-401', backend: 'energy_spike', hint: 'Power +25 % with no flow change' },
 }
 
 const gauss = () => {

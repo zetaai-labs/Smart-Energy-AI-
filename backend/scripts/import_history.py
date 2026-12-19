@@ -1,3 +1,10 @@
+"""Load the 7-day sample history (data/history.csv, 5-minute steps) into DATABASE_URL.
+
+    python scripts/import_history.py            # keep the original dates (2-9 Dec 2026)
+    python scripts/import_history.py --recent   # move the dates so the history ends now
+
+Safe to run again: rows that are already in the database are skipped.
+"""
 import sys
 from pathlib import Path
 
@@ -7,7 +14,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 import csv
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -35,13 +42,26 @@ def make_reading_key(row):
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def import_history(db: Session):
+def shift_to_now():
+    """How far to move the history so that its last row is now."""
+    with CSV_PATH.open("r", newline="", encoding="utf-8") as file:
+        last = max(parse_timestamp(row["timestamp"]) for row in csv.DictReader(file))
+    return datetime.now(timezone.utc) - last
+
+
+def import_history(db: Session, recent: bool = False):
     if not CSV_PATH.exists():
         raise FileNotFoundError(f"CSV file not found: {CSV_PATH}")
 
     imported = 0
     skipped = 0
     batch = []
+    shift = shift_to_now() if recent else timedelta(0)
+
+    # Look both up once: one query per CSV row takes minutes, much longer on Neon.
+    asset_ids = set(db.scalars(select(Asset.id)))
+    key_column = Reading.extra_metrics["history_import_key"].as_string()
+    known_keys = set(db.scalars(select(key_column).where(key_column.is_not(None))))
 
     with CSV_PATH.open("r", newline="", encoding="utf-8") as file:
         reader = csv.DictReader(file)
@@ -51,23 +71,14 @@ def import_history(db: Session):
             raise ValueError("CSV is missing required columns")
 
         for row in reader:
-            asset = db.get(Asset, row["asset_id"])
-            if asset is None:
+            if row["asset_id"] not in asset_ids:
                 raise ValueError(f"Asset not found: {row['asset_id']}")
 
             # Use a deterministic key in extra_metrics to avoid re-importing
             # the same CSV row. Existing readings are left untouched.
             reading_key = make_reading_key(row)
 
-            exists = db.execute(
-                select(Reading.id).where(
-                    Reading.asset_id == row["asset_id"],
-                    Reading.extra_metrics["history_import_key"].as_string()
-                    == reading_key,
-                ).limit(1)
-            ).scalar_one_or_none()
-
-            if exists is not None:
+            if reading_key in known_keys:
                 skipped += 1
                 continue
 
@@ -94,7 +105,7 @@ def import_history(db: Session):
 
             reading = Reading(
                 asset_id=row["asset_id"],
-                ts=parse_timestamp(row["timestamp"]),
+                ts=parse_timestamp(row["timestamp"]) + shift,
                 temperature=parse_float(row.get("temperature_c")),
                 pressure=parse_float(row.get("pressure_bar")),
                 flow_rate=parse_float(row.get("flow_rate_m3h")),
@@ -137,7 +148,7 @@ def import_history(db: Session):
 def main():
     db = SessionLocal()
     try:
-        import_history(db)
+        import_history(db, recent="--recent" in sys.argv[1:])
     except Exception:
         db.rollback()
         raise

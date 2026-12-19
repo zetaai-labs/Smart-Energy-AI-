@@ -81,7 +81,7 @@ class Anomaly(Base):
 class Alert(Base):
     __tablename__ = "alerts"
     __table_args__ = (
-        # Supports the 5-minute duplicate-alert lookup (asset + type + recent time)
+        # Supports the 5-minute duplicate-alert lookup (asset + type + newest)
         Index("ix_alerts_asset_type_created", "asset_id", "alert_type", "created_at"),
     )
 
@@ -130,6 +130,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(24), default="operator", nullable=False)  # operator or manager
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AuditLog(Base):

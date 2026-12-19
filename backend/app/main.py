@@ -4,7 +4,7 @@ import os
 import threading
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.alerts import router as alerts_router
@@ -23,11 +23,13 @@ from app.api.audit import router as audit_router
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
 from app.config import settings
+from app.core.security import current_user
 from app.db.init_db import init_db
 from app.db.seed import seed_assets
 from app.db.seed_users import seed_users
 from app.db.session import SessionLocal, engine
-from app.services.sensor_simulator import sensor_simulator
+from app.services import alert_engine, mailer
+from app.services.sensor_simulator import PRUNE_EVERY_S, prune_simulated_readings, sensor_simulator
 from app.services.tick_timing import run_fixed_rate
 
 logging.basicConfig(
@@ -62,11 +64,22 @@ def generate_sensor_readings() -> None:
 
 
 async def sensor_background_loop() -> None:
-    """Generate readings on a fixed 1-second grid. The database work runs in a
+    """Generate readings on a fixed grid (every second by default). The database work runs in a
     worker thread so the event loop stays free; tick timing is logged every
     60 ticks (see app/services/tick_timing.py)."""
-    logger.info("Sensor simulator started (1 reading per asset per second)")
-    await run_fixed_rate(lambda: asyncio.to_thread(generate_sensor_readings), interval=1.0)
+    interval = settings.simulator_interval_seconds
+    logger.info("Sensor simulator started (1 reading per asset every %g s)", interval)
+    await run_fixed_rate(lambda: asyncio.to_thread(generate_sensor_readings), interval=interval)
+
+
+async def repeat(job, every_s: float) -> None:
+    """Run `job` in a worker thread every `every_s` seconds. An error is logged, never fatal."""
+    while True:
+        try:
+            await asyncio.to_thread(job)
+        except Exception:
+            logger.exception("Background job %s failed", job.__name__)
+        await asyncio.sleep(every_s)
 
 
 @asynccontextmanager
@@ -90,20 +103,23 @@ async def lifespan(app: FastAPI):
         ml_scheduler.start()
     except Exception as exc:  # ML packages missing: the rest of the API still works
         logger.warning("ML scheduler not started: %s", exc)
-    sensor_task = None
+    tasks = []
     if settings.simulator_enabled:  # off by default; needs a single uvicorn worker
-        sensor_task = asyncio.create_task(sensor_background_loop())
+        tasks.append(asyncio.create_task(sensor_background_loop()))
+        tasks.append(asyncio.create_task(repeat(prune_simulated_readings, PRUNE_EVERY_S)))
     else:
         logger.info("Sensor simulator disabled (SIMULATOR_ENABLED=false)")
+    if settings.alert_monitor_enabled:
+        tasks.append(asyncio.create_task(repeat(alert_engine.check_plant, alert_engine.CHECK_EVERY_S)))
+        missing = mailer.missing_settings()
+        logger.info("Alert monitor started. Emails: %s",
+                    f"off, missing {', '.join(missing)}" if missing else f"on, {len(settings.alert_recipients)} recipient(s)")
     logger.info("%s started (env=%s)", settings.app_name, settings.env)
     yield
     logger.info("%s shutting down", settings.app_name)
-    if sensor_task is not None:
-        sensor_task.cancel()
-        try:
-            await sensor_task
-        except asyncio.CancelledError:
-            logger.info("Sensor simulator stopped")
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
     if ml_scheduler is not None:
         ml_scheduler.stop()
     engine.dispose()
@@ -126,17 +142,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Open to everyone: health check, sign-up and sign-in. /ws/live checks the token itself.
 app.include_router(health_router)
 app.include_router(auth_router)
-app.include_router(audit_router)
-app.include_router(assets_router)
-app.include_router(readings_router)
 app.include_router(websocket_router)
-app.include_router(demo_router)
-app.include_router(alerts_router)
-app.include_router(copilot_router)
-app.include_router(anomalies_router)
-app.include_router(pipeline_router)
-app.include_router(maintenance_router)
-app.include_router(ml_router)
-app.include_router(analytics_router)
+
+# Everything else needs a signed-in user.
+for router in (assets_router, readings_router, alerts_router, anomalies_router, pipeline_router,
+               maintenance_router, ml_router, analytics_router, copilot_router, demo_router, audit_router):
+    app.include_router(router, dependencies=[Depends(current_user)])

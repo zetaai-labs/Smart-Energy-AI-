@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell, ChevronDown, LogIn, LogOut, Menu, Search, Tv, Volume2, VolumeX } from 'lucide-react'
+import { Bell, ChevronDown, LogOut, Menu, Search, Tv, Volume2, VolumeX } from 'lucide-react'
 import { StatusDot } from '../components/ui'
 import { plantHealth } from '../data/derive'
 import { timeAgo } from '../features/alerts/timeFormat'
 import { isMuted, setMuted } from '../lib/alarmSound'
 import { USE_MOCKS } from '../lib/api'
-import { clearSession, getRole, getUser } from '../lib/session'
+import { clearSession, useSession } from '../lib/session'
 import { severityOf } from '../lib/severity'
 import { useAlertStore } from '../store/alerts'
 import { useLive, useUi } from '../store/live'
@@ -110,15 +110,14 @@ function Notifications() {
 
 function Profile() {
   const { open, setOpen, ref } = usePopover()
-  const navigate = useNavigate()
-  const user = getUser()
-  const role = getRole()
-  const name = user || 'Guest'
+  const user = useSession((s) => s.user)
+  const role = useSession((s) => s.role) || 'mock data'
+  const name = user || 'Demo'
   const initials = name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} className="flex items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-3 ring-1 ring-slate-200 hover:bg-slate-50">
-        <span className="bubble h-8 w-8 bg-indigo-500 text-xs font-bold text-white">{initials || 'G'}</span>
+      <button onClick={() => setOpen(!open)} aria-label={`Account: ${name}`} className="flex items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-3 ring-1 ring-slate-200 hover:bg-slate-50">
+        <span className="bubble h-8 w-8 bg-indigo-500 text-xs font-bold text-white">{initials}</span>
         <span className="hidden text-left leading-tight md:block">
           <span className="block max-w-30 truncate text-sm font-semibold text-slate-900">{name}</span>
           <span className="block text-[11px] capitalize text-slate-500">{role}</span>
@@ -131,19 +130,12 @@ function Profile() {
             <p className="truncate text-sm font-semibold text-slate-900">{name}</p>
             <p className="text-xs capitalize text-slate-500">{role}</p>
           </div>
-          {user ? (
+          {user && (
             <button
-              onClick={() => {
-                clearSession()
-                navigate('/')
-              }}
+              onClick={clearSession}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-rose-600 hover:bg-rose-50"
             >
               <LogOut size={15} /> Sign out
-            </button>
-          ) : (
-            <button onClick={() => navigate('/')} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
-              <LogIn size={15} /> Sign in
             </button>
           )}
         </div>
@@ -160,7 +152,7 @@ export default function TopBar() {
   const latest = useLive((s) => s.latest)
   const health = plantHealth(assets, latest)
   const [muted, setMutedState] = useState(isMuted)
-  const user = getUser()
+  const user = useSession((s) => s.user)
   const today = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (

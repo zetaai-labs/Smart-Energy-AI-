@@ -25,7 +25,8 @@ Copy `.env.example` to `.env.local` if you need to change anything:
 
 | Route | Page | What is on it |
 |---|---|---|
-| `/` | Landing / Login | Two-panel welcome: product panel + sign-in (`POST /api/auth/login`) or "Continue as guest" |
+| `/login` | Log in | Email and password (`POST /api/auth/login`). Every other page redirects here until you are signed in |
+| `/signup` | Sign up | Name, email, password, terms (`POST /api/auth/register`), then back to `/login` |
 | `/command-center` | Command Center | Pastel KPI cards, live plant-power chart, asset grid with sparklines; right column: health ring, plant status donut, quick Copilot questions, upcoming maintenance, live alerts |
 | `/twin` | Digital Twin | 2D SVG plant map, each asset in its live status colour, click → asset drawer |
 | `/sensors` | Live Sensors | 60 s / 5 min / 10 min streaming ECharts, warning/critical bands, gauges, asset + metric selector, all-assets table |
@@ -45,7 +46,7 @@ Every page is a lazy chunk; ECharts loads only with the pages that use it.
 
 `src/data/LiveEngine.jsx` picks the source and feeds the shared store (`src/store/live.js`):
 
-- **Backend** (default when `/health` answers): `GET /api/assets` + `WS /ws/live`.
+- **Backend** (default when `/health` answers): `GET /api/assets` + `WS /ws/live` (the access token is the first message).
 - **Simulator**: browser simulation of the 8 seeded assets. Used when the backend is offline,
   when `VITE_USE_MOCKS=true`, or when "Simulator" is picked in Demo Mode.
 
@@ -71,7 +72,8 @@ to `GEMINI_FALLBACK_MODELS` (default `gemini-2.5-flash-lite,gemini-2.5-flash`).
 Soft dashboard theme (health-dashboard style): light cool-grey page, floating white sidebar with a
 filled indigo active pill, a header with greeting, search (Ctrl K), notifications dropdown and a
 profile menu, large rounded white cards, and pastel stat cards with coloured icon bubbles.
-No 3D and no animation (ECharts animation is off).
+No 3D and no animation (ECharts animation is off). The log in and sign up pages have a full-screen
+plant video behind a dark card (`src/features/auth/`, video in `src/assets/auth/`).
 
 - Tokens and classes are in `src/index.css`: `glass` (card), `tint-indigo|mint|peach|sky|rose|amber|violet`,
   `bubble`, `btn` (`btn-primary`, `btn-secondary`, `btn-accent`, `btn-danger`, `btn-success`, `btn-sm`,
@@ -89,10 +91,10 @@ If the UI ever shows plain unstyled text, restart `npm run dev` (a server starte
 | Overheating | H-301 | `POST /api/demo/inject-fault` `high_temperature` | simulated |
 | Bearing wear | P-101 | `high_vibration` | simulated |
 | Blockage | PL-1 | `high_pressure` | simulated |
-| Pipeline leak | PL-3 | simulated in the browser (no backend type yet) | simulated |
-| Stuck sensor | C-201 | simulated in the browser | simulated |
-| Energy spike | M-401 | simulated in the browser | simulated |
+| Pipeline leak | PL-3 | `pipeline_leak` | simulated |
+| Stuck sensor | C-201 | `stuck_sensor` | simulated |
+| Energy spike | M-401 | `energy_spike` | simulated |
 
-Faults simulated in the browser also raise alerts in the browser (marked `local`), so the
+In Simulator mode the faults also raise alerts in the browser (marked `local`), so the
 detection → alert → critical popup → Copilot flow works for all six. "Reset all" clears them and
 calls `POST /api/demo/reset` for every asset in backend mode.

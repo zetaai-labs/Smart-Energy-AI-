@@ -7,7 +7,7 @@ before any `app` module is imported.
 import os
 from pathlib import Path
 
-TEST_DB = Path(__file__).resolve().parent / "test_petrosense.db"
+TEST_DB = Path(__file__).resolve().parent / f"test_petrosense_{os.getpid()}.db"  # one file per run, so runs can be parallel
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB}"
 os.environ["ENV"] = "development"
 os.environ["SEED_ON_STARTUP"] = "true"
@@ -17,6 +17,10 @@ os.environ["MANAGER_EMAIL"] = ""  # ignore accounts configured in backend/.env
 os.environ["MANAGER_PASSWORD"] = ""
 os.environ["SEED_DEMO_USER"] = "false"
 os.environ["ALLOW_SIGNUP"] = "true"
+os.environ["ALERT_MONITOR_ENABLED"] = "false"  # tests call check_plant() themselves
+os.environ["SMTP_USER"] = ""
+os.environ["SMTP_PASSWORD"] = ""  # never send real emails from tests
+os.environ["ALERT_EMAIL_TO"] = ""
 os.environ["SIMULATOR_ENABLED"] = "false"  # tests drive the simulator themselves
 
 if TEST_DB.exists():

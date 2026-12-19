@@ -24,7 +24,7 @@ services:
         value: production
       - key: LOG_LEVEL
         value: INFO
-      - key: DATABASE_URL # Neon connection string (from Biswabandita / Neon console)
+      - key: DATABASE_URL # Neon connection string (from the Neon console)
         sync: false
       - key: JWT_SECRET
         generateValue: true
@@ -48,9 +48,13 @@ services:
         value: /var/data/models
       - key: SEED_ON_STARTUP
         value: "true"
+      - key: SIMULATOR_ENABLED # live readings for the demo plant; needs the single worker we run
+        value: "true"
+      - key: SIMULATOR_INTERVAL_SECONDS
+        value: "2"
       - key: SMTP_USER # Gmail address that sends alert emails
         sync: false
       - key: SMTP_PASSWORD # 16-character Gmail App Password
         sync: false
-      - key: ALERT_EMAIL_TO
+      - key: ALERT_EMAIL_TO # who receives high and critical alerts, comma separated
         sync: false

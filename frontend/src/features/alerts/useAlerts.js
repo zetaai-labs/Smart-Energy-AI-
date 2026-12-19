@@ -78,7 +78,7 @@ export function useAlerts() {
 
   const acknowledge = useCallback(async (id) => {
     const alert = useAlertStore.getState().alerts.find((a) => a.id === id)
-    const patch = { status: 'ack', acknowledged_by: getUser() || 'Guest', acknowledged_at: new Date().toISOString() }
+    const patch = { status: 'ack', acknowledged_by: getUser() || 'demo_operator', acknowledged_at: new Date().toISOString() }
     useAlertStore.getState().patch(id, patch) // optimistic
     try {
       if (usingMocks() || alert?.local) mockUpdateAlert(id, patch)
@@ -92,7 +92,7 @@ export function useAlerts() {
 
   const resolve = useCallback(async (id, note) => {
     const alert = useAlertStore.getState().alerts.find((a) => a.id === id)
-    const patch = { status: 'resolved', resolved_by: getUser() || 'Guest', resolved_at: new Date().toISOString(), resolution_note: note || null }
+    const patch = { status: 'resolved', resolved_by: getUser() || 'demo_operator', resolved_at: new Date().toISOString(), resolution_note: note || null }
     useAlertStore.getState().patch(id, patch)
     try {
       if (usingMocks() || alert?.local) mockUpdateAlert(id, patch)

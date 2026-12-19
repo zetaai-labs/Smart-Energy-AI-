@@ -1,8 +1,6 @@
 """Rule-based plant analytics shared by the anomaly, pipeline and analytics endpoints.
 
-Interim implementation of the API contract (docs/api.md 4.7, 4.8, 4.11) so the UI runs
-on real database readings. The owners can swap in their models behind the same routes:
-anomalies / pipeline: Pavani, analytics / reports: Ravali.
+The limits here are documented for readers in docs/data_dictionary.md.
 
 Scores use the same limits as the frontend (frontend/src/data/assets.js), so a value
 looks the same on every page.
@@ -12,7 +10,7 @@ from __future__ import annotations
 import math
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, union_all
 from sqlalchemy.orm import Session
 
 from app.db.models import Asset, Reading
@@ -158,15 +156,24 @@ def latest(db: Session, asset_id: str) -> Reading | None:
 
 
 def latest_all(db: Session) -> dict[str, Reading]:
-    """Newest reading of every asset in one round trip (Neon latency adds up per query)."""
-    from sqlalchemy import func
-    newest = (select(Reading.asset_id, func.max(Reading.ts).label("ts"))
-              .group_by(Reading.asset_id).subquery())
-    rows = db.scalars(select(Reading).join(newest, (Reading.asset_id == newest.c.asset_id) & (Reading.ts == newest.c.ts))).all()
-    out: dict[str, Reading] = {}
-    for r in rows:  # same timestamp twice: keep the higher id
-        if r.asset_id not in out or r.id > out[r.asset_id].id:
-            out[r.asset_id] = r
+    """Newest reading of every asset."""
+    return {asset_id: rows[0] for asset_id, rows in recent_all(db, 1).items()}
+
+
+def recent_all(db: Session, limit: int) -> dict[str, list[Reading]]:
+    """The newest `limit` readings of every asset, newest first. One round trip (Neon latency
+    adds up per query), and each part uses the (asset_id, ts) index, so it stays fast."""
+    parts = []
+    for asset_id in db.scalars(select(Asset.id)).all():
+        newest = (select(Reading.id).where(Reading.asset_id == asset_id)
+                  .order_by(Reading.ts.desc(), Reading.id.desc()).limit(limit).subquery())
+        parts.append(select(newest.c.id))
+    out: dict[str, list[Reading]] = {}
+    if parts:
+        rows = db.scalars(select(Reading).where(Reading.id.in_(union_all(*parts)))
+                          .order_by(Reading.ts.desc(), Reading.id.desc()))
+        for r in rows:
+            out.setdefault(r.asset_id, []).append(r)
     return out
 
 

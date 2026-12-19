@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { API_URL, getJSON, USE_MOCKS } from '../lib/api'
+import { getToken } from '../lib/session'
 import { useLive } from '../store/live'
 import { applyFault, simulateReading } from './simulator'
 
@@ -21,13 +22,6 @@ function withFaults(readings) {
     if (!fault) return r
     return applyFault(r, assets.find((a) => a.id === r.asset_id) ?? {}, fault, r.ts)
   })
-}
-
-// Pipeline in/out values are not in the /ws/live message yet: derive them so the
-// Pipeline page works on backend data too.
-function fillPipeline(r, asset) {
-  if (asset?.asset_type !== 'pipeline' || r.inlet_flow != null || r.flow_rate == null) return r
-  return { ...r, inlet_flow: r.flow_rate, outlet_flow: r.flow_rate * 0.997, inlet_pressure: r.pressure * 1.018, outlet_pressure: r.pressure * 0.982 }
 }
 
 // Health check: is the backend reachable?
@@ -80,7 +74,8 @@ function useBackendStream(active) {
 
     const connect = () => {
       ws = new WebSocket(wsUrl())
-      ws.onopen = () => useLive.getState().setWsConnected(true)
+      // the server expects the access token as the first message
+      ws.onopen = () => ws.send(JSON.stringify({ token: getToken() }))
       ws.onmessage = (event) => {
         let msg
         try {
@@ -90,8 +85,8 @@ function useBackendStream(active) {
         }
         if (msg.type !== 'sensor_update' || !Array.isArray(msg.data)) return
         const now = Date.now()
-        const { assets } = useLive.getState()
-        const readings = msg.data.map((d) => fillPipeline({ ...d, measured_at: d.timestamp, ts: now }, assets.find((a) => a.id === d.asset_id)))
+        const readings = msg.data.map((d) => ({ ...d, measured_at: d.timestamp, ts: now }))
+        useLive.getState().setWsConnected(true)
         useLive.getState().pushReadings(withFaults(readings))
       }
       ws.onclose = () => {
@@ -110,7 +105,7 @@ function useBackendStream(active) {
   }, [active])
 }
 
-// Mounted once in the app layout. Picks the data source and keeps the live store fed.
+// Mounted once, after sign-in (layout/RequireSignIn). Picks the data source and keeps the live store fed.
 export default function LiveEngine() {
   useHealth()
   const preference = useLive((s) => s.preference)

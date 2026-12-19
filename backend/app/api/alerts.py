@@ -6,10 +6,11 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import current_user
+from app.config import settings
+from app.core.security import current_manager, current_user
 from app.db.models import Alert, User
 from app.db.session import get_db
-from app.services import audit
+from app.services import audit, mailer
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 
@@ -58,6 +59,28 @@ def get_alerts(
         }
         for alert in alerts
     ]
+
+
+@router.get("/email")
+def email_status():
+    """Are alert emails switched on? Never returns addresses or passwords."""
+    missing = mailer.missing_settings()
+    return {"enabled": not missing, "recipients": len(settings.alert_recipients), "missing": missing}
+
+
+@router.post("/email/test")
+def send_test_email(user: User = Depends(current_manager), db: Session = Depends(get_db)):
+    """Send one test email to ALERT_EMAIL_TO (managers only)."""
+    missing = mailer.missing_settings()
+    if missing:
+        raise HTTPException(status_code=400, detail="Email is not set up. Missing: " + ", ".join(missing))
+    try:
+        mailer.send_test()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Email not sent: " + mailer.explain(exc)) from exc
+    audit.record(db, user, "email.test")
+    db.commit()
+    return {"message": "Test email sent", "recipients": len(settings.alert_recipients)}
 
 
 @router.post("/{alert_id}/ack")

@@ -44,22 +44,32 @@ from app.db.session import get_db  # noqa: E402
 _bearer = HTTPBearer(auto_error=False)
 
 
+def decode_token(token: str) -> dict:
+    """Claims of a valid token. Raises jwt.PyJWTError when it is wrong or expired."""
+    return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+
+
 def current_claims(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> dict:
     """Decoded JWT claims ({"sub", "role", "exp"}) or 401."""
     if creds is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Login required",
                             headers={"WWW-Authenticate": "Bearer"})
     try:
-        return jwt.decode(creds.credentials, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        return decode_token(creds.credentials)
     except jwt.PyJWTError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token",
                             headers={"WWW-Authenticate": "Bearer"}) from None
 
 
+def user_from_claims(claims: dict, db: Session) -> User | None:
+    user = db.get(User, int(claims["sub"])) if str(claims.get("sub", "")).isdigit() else None
+    return user if user is not None and user.is_active else None
+
+
 def current_user(claims: dict = Depends(current_claims), db: Session = Depends(get_db)) -> User:
     """The signed-in user, read from the database, or 401."""
-    user = db.get(User, int(claims["sub"])) if str(claims.get("sub", "")).isdigit() else None
-    if user is None or not user.is_active:
+    user = user_from_claims(claims, db)
+    if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account not found or inactive. Sign in again.",
                             headers={"WWW-Authenticate": "Bearer"})
     return user
