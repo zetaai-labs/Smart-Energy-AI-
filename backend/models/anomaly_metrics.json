@@ -1,0 +1,31 @@
+{
+  "per_asset_type": {
+    "compressor": {
+      "precision": 0.863,
+      "recall": 0.759
+    },
+    "heat_exchanger": {
+      "precision": 0.923,
+      "recall": 0.983
+    },
+    "motor": {
+      "precision": 0.862,
+      "recall": 1.0
+    },
+    "pipeline": {
+      "precision": 0.74,
+      "recall": 1.0
+    },
+    "pump": {
+      "precision": 0.833,
+      "recall": 0.877
+    }
+  },
+  "fault_events": 10,
+  "fault_events_caught": 10,
+  "median_detection_delay_min": 0.0,
+  "false_alarms_per_hour_whole_plant": 0.042,
+  "alarm_rule": "score >= 60 for 3 readings in a row",
+  "data": "data/history.csv, 16128 rows, 168 h",
+  "trained_at": "2026-12-18T11:23:03+00:00"
+}

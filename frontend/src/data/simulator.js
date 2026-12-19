@@ -2,7 +2,7 @@
 // "Simulator" in Demo Mode, and to overlay Demo Mode faults the backend cannot inject yet.
 
 export const FAULTS = {
-  leak: { label: 'Pipeline leak', target: 'PL-3', backend: null, hint: 'Outlet flow drops ~12 %, pressure falls' },
+  leak: { label: 'Pipeline leak', target: 'PL-3', backend: 'pipeline_leak', hint: 'Outlet flow drops ~12 %, pressure falls' },
   blockage: { label: 'Blockage', target: 'PL-1', backend: 'high_pressure', hint: 'Pressure up, flow down' },
   overheating: { label: 'Overheating', target: 'H-301', backend: 'high_temperature', hint: 'Temperature climbs fast' },
   bearing_wear: { label: 'Bearing wear', target: 'P-101', backend: 'high_vibration', hint: 'Vibration rises, temp follows' },

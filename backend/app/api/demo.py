@@ -59,6 +59,25 @@ def inject_fault(
         },
     }
 
+    if asset.asset_type == "pipeline":
+        # Pipeline blockage: upstream pressure increases and flow decreases.
+        fault_values["high_pressure"] = {
+            "temperature": latest.temperature,
+            "vibration": latest.vibration,
+            "pressure": (latest.pressure or 50) * 1.15,
+            "inlet_pressure": (latest.inlet_pressure or 50) * 1.15,
+            "inlet_flow": (latest.inlet_flow or 0) * 0.88,
+            "outlet_flow": (latest.outlet_flow or 0) * 0.88,
+        }
+
+        # Pipeline leak: outlet flow decreases and outlet pressure falls.
+        fault_values["pipeline_leak"] = {
+            "temperature": latest.temperature,
+            "vibration": latest.vibration,
+            "outlet_flow": (latest.inlet_flow or 0) * 0.88,
+            "outlet_pressure": (latest.outlet_pressure or 0) - 3,
+        }
+
     if request.fault_type not in fault_values:
         raise HTTPException(
             status_code=400,
@@ -76,10 +95,10 @@ def inject_fault(
         flow_rate=latest.flow_rate,
         vibration=values.get("vibration"),
         power_kw=latest.power_kw,
-        inlet_pressure=latest.inlet_pressure,
-        outlet_pressure=latest.outlet_pressure,
-        inlet_flow=latest.inlet_flow,
-        outlet_flow=latest.outlet_flow,
+        inlet_pressure=values.get("inlet_pressure", latest.inlet_pressure),
+        outlet_pressure=values.get("outlet_pressure", latest.outlet_pressure),
+        inlet_flow=values.get("inlet_flow", latest.inlet_flow),
+        outlet_flow=values.get("outlet_flow", latest.outlet_flow),
         fault_label=request.fault_type,
         extra_metrics={"simulated_fault": True},
     )
@@ -115,6 +134,13 @@ def inject_fault(
             "message": "Abnormally high pressure detected in asset.",
             "recommended_action": (
                 "Inspect pressure control valves and pipeline conditions."
+            ),
+        },
+        "pipeline_leak": {
+            "title": "Possible Pipeline Leak",
+            "message": "Outlet flow is about 12% lower than inlet flow.",
+            "recommended_action": (
+                "Isolate the segment valves and send a field crew (SOP-PL-01)."
             ),
         },
     }
