@@ -130,3 +130,16 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(24), default="operator", nullable=False)  # operator or manager
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AuditLog(Base):
+    """Who did what and when: sign-ups, sign-ins, alert and Demo Mode actions."""
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    user_email: Mapped[str] = mapped_column(String(180), nullable=False)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)  # e.g. alert.ack, demo.inject
+    target: Mapped[str | None] = mapped_column(String(64), nullable=True)  # alert id or asset id
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True)

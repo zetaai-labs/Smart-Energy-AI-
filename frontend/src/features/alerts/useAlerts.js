@@ -1,6 +1,8 @@
 import { useCallback, useEffect } from 'react'
+import { toast } from 'sonner'
 import { getJSON, postJSON } from '../../lib/api'
 import { usingMocks } from '../../lib/dataMode'
+import { getUser } from '../../lib/session'
 import { useAlertStore } from '../../store/alerts'
 import { useLive } from '../../store/live'
 import { localAlerts, mockAlerts, mockUpdateAlert } from '../../mocks/alerts'
@@ -76,11 +78,13 @@ export function useAlerts() {
 
   const acknowledge = useCallback(async (id) => {
     const alert = useAlertStore.getState().alerts.find((a) => a.id === id)
-    const patch = { status: 'ack', acknowledged_by: 'demo_operator', acknowledged_at: new Date().toISOString() }
+    const patch = { status: 'ack', acknowledged_by: getUser() || 'Guest', acknowledged_at: new Date().toISOString() }
     useAlertStore.getState().patch(id, patch) // optimistic
     try {
       if (usingMocks() || alert?.local) mockUpdateAlert(id, patch)
       else await postJSON(`/api/alerts/${id}/ack`)
+    } catch (err) {
+      toast.error(`Alert not acknowledged: ${err.message}`)
     } finally {
       refreshNow()
     }
@@ -88,11 +92,13 @@ export function useAlerts() {
 
   const resolve = useCallback(async (id, note) => {
     const alert = useAlertStore.getState().alerts.find((a) => a.id === id)
-    const patch = { status: 'resolved', resolved_by: 'demo_operator', resolved_at: new Date().toISOString(), resolution_note: note || null }
+    const patch = { status: 'resolved', resolved_by: getUser() || 'Guest', resolved_at: new Date().toISOString(), resolution_note: note || null }
     useAlertStore.getState().patch(id, patch)
     try {
       if (usingMocks() || alert?.local) mockUpdateAlert(id, patch)
       else await postJSON(`/api/alerts/${id}/resolve`, { resolution_note: note || null })
+    } catch (err) {
+      toast.error(`Alert not resolved: ${err.message}`)
     } finally {
       refreshNow()
     }

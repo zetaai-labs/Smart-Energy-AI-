@@ -28,6 +28,14 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "480"
+      - key: ALLOW_SIGNUP # "false" closes public sign-up
+        value: "true"
+      - key: MANAGER_EMAIL # first manager account, created on the first start
+        sync: false
+      - key: MANAGER_PASSWORD
+        sync: false
       - key: CORS_ORIGINS # the Vercel frontend URL(s), comma separated
         sync: false
       - key: GEMINI_API_KEY

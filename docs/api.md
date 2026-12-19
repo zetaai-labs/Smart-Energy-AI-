@@ -81,35 +81,31 @@ All HTTP paths below are relative to the `/api` base path unless a full path is 
 
 ## 4.1 Authentication
 
-### POST `/auth/login`
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/auth/register` | None | JSON `full_name`, `email`, `password` (8 to 128 characters). Creates an **operator** and signs it in (201). Errors: 403 sign-up closed, 409 email already used, 422 invalid input. |
+| POST | `/auth/login` | None | Form fields `username` (the email) and `password`. Errors: 401 wrong email or password, 403 inactive. |
+| GET | `/auth/me` | JWT | The signed-in user. 401 if the token expired or the account is gone. |
+| GET | `/audit?limit=100` | Manager JWT | Audit log, newest first. |
 
-**Owner:** Biswabandita
-
-**Purpose:** Authenticate a user and return a JWT token with the user's role.
-
-Request body:
-
-```json
-{
-  "username": "operator",
-  "password": "your_password"
-}
-```
-
-Expected response structure – to be confirmed:
+Response of register and login:
 
 ```json
 {
   "access_token": "<jwt_token>",
   "token_type": "bearer",
+  "user_id": 1,
+  "email": "asha@example.com",
+  "full_name": "Asha Rao",
   "role": "operator"
 }
 ```
 
-Supported roles:
+Roles: `operator` (sign-up) and `manager` (created from `MANAGER_EMAIL` / `MANAGER_PASSWORD`).
 
-- `operator`
-- `manager`
+**Login required:** `POST /alerts/{id}/ack`, `POST /alerts/{id}/resolve`, `POST /demo/inject-fault`, `POST /demo/reset`. Guests can read every page.
+
+What is stored in each table: [database.md](database.md).
 
 ---
 

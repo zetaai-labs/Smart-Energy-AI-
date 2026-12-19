@@ -21,7 +21,13 @@ class Settings(BaseSettings):
     # --- Auth (used from Phase 7) ---
     jwt_secret: str = "dev-secret"
     jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60
+    access_token_expire_minutes: int = 480  # one 8-hour shift
+    allow_signup: bool = True  # new accounts are always operators
+    # First manager account, created on startup if it does not exist yet.
+    manager_email: str = ""
+    manager_password: str = ""
+    # Local databases only: creates demo@petrosense.ai, whose password is public in this repo.
+    seed_demo_user: bool = False
 
     # --- CORS ---
     cors_origins: str = "http://localhost:5173"
@@ -48,6 +54,10 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "JWT_SECRET must be set to a random value of at least 32 characters when ENV=production"
                 )
+            if self.seed_demo_user:
+                raise ValueError("SEED_DEMO_USER must be false when ENV=production: its password is public")
+        if self.manager_password and len(self.manager_password) < 8:
+            raise ValueError("MANAGER_PASSWORD must have at least 8 characters")
         return self
 
     @property
