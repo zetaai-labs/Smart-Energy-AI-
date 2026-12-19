@@ -52,6 +52,7 @@ def _iso(dt: datetime | None) -> str | None:
 
 def latest_readings(asset_id: str | None = None) -> dict:
     from app.db.models import Asset, Reading
+    from app.services import plant
 
     asset_id = _check_asset(asset_id)
     with _session() as db:
@@ -87,8 +88,9 @@ def latest_readings(asset_id: str | None = None) -> dict:
                 "asset_id": asset.id,
                 "name": asset.name,
                 "type": asset.asset_type,
-                "status": asset.status,
-                "health_score": asset.health_score,
+                # from the newest reading, like the dashboard: the columns in `assets` are never updated
+                "status": plant.asset_status(asset, reading).replace("ok", "normal") if reading else "unknown",
+                "health_score": plant.health_score(asset, reading),
                 "timestamp": _iso(reading.ts) if reading else None,
                 "fault_label": reading.fault_label if reading else None,
                 "readings": values,
