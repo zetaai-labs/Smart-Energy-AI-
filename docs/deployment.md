@@ -1,6 +1,6 @@
 # Deployment guide
 
-Owner: Kuheli (backend, Docker, Render) · Frontend on Vercel: Shivanshu · Database (Neon): Biswabandita
+Owner: Kuheli (backend, Docker, Render) · Frontend on Vercel: Shivanshu · Database (Neon): Kuheli
 
 | Part | Where | Built from |
 |---|---|---|
@@ -26,6 +26,7 @@ docker compose up --build
 | http://localhost:8000/health | Health check |
 
 - Sign in with `demo@petrosense.ai` / `Demo@12345` (manager, local only), or create an account.
+- Live readings are on (`SIMULATOR_ENABLED`). Optional week of history: `docker compose exec backend python scripts/import_history.py --recent`
 - Compose starts its own PostgreSQL container, so the shared Neon database is never touched.
 - Secrets such as `GEMINI_API_KEY` are read from `backend/.env` if that file exists. Without a key the Copilot still answers from the SOPs, marked as degraded.
 - First build takes 5–10 minutes (PyTorch CPU, Prophet, the embedding model). Later builds reuse the cache.
@@ -65,13 +66,16 @@ This is also the **demo backup** if the cloud backend is down (plan: "Cloud back
 curl https://petrosense-api.onrender.com/health
 # {"status":"ok","database":"connected","environment":"production","assets":8}
 
-curl https://petrosense-api.onrender.com/api/copilot/status
+# the rest of the API needs a sign-in: use your own email and password
+TOKEN=$(curl -s -d "username=YOU@example.com&password=YOUR_PASSWORD" https://petrosense-api.onrender.com/api/auth/login | python -c "import json,sys; print(json.load(sys.stdin)['access_token'])")
+curl -H "Authorization: Bearer $TOKEN" https://petrosense-api.onrender.com/api/copilot/status
 # "knowledge_base_ready": true, "llm_configured": true
 ```
 
-Then fill the saved demo answers on the server (Render → Shell):
+Then, on the server (Render → Shell), load a week of sample history and fill the saved demo answers:
 
 ```bash
+python scripts/import_history.py --recent
 python -m copilot.demo_cache --warm
 ```
 
@@ -103,6 +107,7 @@ After the frontend URL is known, put it in the backend's `CORS_ORIGINS` on Rende
 |---|---|
 | `password authentication failed for user 'neondb_owner'` | Wrong or reset Neon password. Copy a fresh string from Neon → Connect into `DATABASE_URL`. |
 | Browser console: CORS error | The frontend URL is missing from `CORS_ORIGINS`. Add it exactly (scheme + host, no trailing slash). |
+| Alert emails do not arrive | Alerts Center → **Send test email** (manager) shows the reason. Gmail needs an App Password, and `ALERT_EMAIL_TO` must be set. |
 | Live charts frozen, "Simulator" badge | WebSocket not reaching the backend: check `VITE_WS_URL` uses `wss://`. |
 | Copilot answers start with "AI model unavailable" | `GEMINI_API_KEY` missing or free-tier quota used up. Saved demo answers are shown for the 5 demo questions. |
 | `/api/copilot/status` shows `knowledge_base_ready: false` | Index still building after a fresh disk. Wait 1 minute, or run `python -m copilot.ingest` in the Render shell. |

@@ -6,10 +6,10 @@ Client demo on **22 Dec 2026**. Rehearsal on **21 Dec at 5 PM**, led by Kuheli. 
 
 - [ ] Production frontend and backend open; `https://<backend>/health` returns `"status":"ok"`.
 - [ ] Live data has been moving on the Command Center for at least 30 minutes.
-- [ ] Signed in on the presenting laptop. Guests cannot inject faults on the server or acknowledge alerts.
+- [ ] Signed in on the presenting laptop. A sign-in lasts 8 hours.
 - [ ] Demo Mode → **Reset all to normal**, so the plant starts green.
 - [ ] Copilot answers checked: in the backend shell run `python -m copilot.demo_cache --warm` (saves the 5 demo answers in case Gemini is slow during the demo).
-- [ ] Email alert received once on the presenter's phone (needs Biswabandita's email sender; on 16 Dec only the SMTP settings exist, so check it is merged).
+- [ ] Email alert received once on the presenter's phone (Alerts Center → **Send test email**, signed in as manager).
 - [ ] Backup ready: local `docker compose up` running on a second laptop, and Shivanshu's 5-minute backup video.
 - [ ] Browser at 100 % zoom, notifications off, sound on (the critical alert plays a tone).
 
@@ -17,10 +17,10 @@ Client demo on **22 Dec 2026**. Rehearsal on **21 Dec at 5 PM**, led by Kuheli. 
 
 | Time | On screen | Presenter | What to say |
 |---|---|---|---|
-| 0:00 | Landing page → sign in → Command Center | Shivanshu | "Your whole plant, live, in one screen." KPIs, plant health and the live power chart update every second. |
+| 0:00 | Log In page → sign in → Command Center | Shivanshu | "Your whole plant, live, in one screen." KPIs, plant health and the live power chart update every second. |
 | 1:30 | Digital Twin map → click pump P-101 → live values in the drawer | Shivanshu | Colours show each asset's status at a glance: green normal, amber warning, red critical. |
-| 2:30 | Data flow | Biswabandita | Sensors → AI checks → alerts, every second. Today a simulator; in phase 2 an OPC-UA or MQTT connector replaces it with no change to the dashboard. |
-| 3:30 | Demo Mode → **Pipeline leak** on PL-3 | Shivanshu + Biswabandita | PL-3 turns red, the critical alert pops up with a tone, and the email arrives on the phone. |
+| 2:30 | Data flow | Kuheli | Sensors → AI checks → alerts, every second. Today a simulator; in phase 2 an OPC-UA or MQTT connector replaces it with no change to the dashboard. |
+| 3:30 | Demo Mode → **Pipeline leak** on PL-3 | Shivanshu + Kuheli | PL-3 turns red, the critical alert pops up with a tone, and the email arrives on the phone. |
 | 5:00 | Pipeline Flow: leak position on PL-3 · Anomaly Center: score jump and severity | Pavani | Flow in vs flow out (mass balance) finds the leak and estimates where along the pipe it is. |
 | 6:30 | Copilot: **"What happened at PL-3 and what should we do?"** → acknowledge the alert | Kuheli | See the Copilot section below. |
 | 8:00 | Demo Mode → **Bearing wear** on P-101 → Predictive Maintenance | Kuheli | P-101 jumps to about 90 % (critical) with RUL 12 h. "Why?" shows the vibration reading past the SOP-SF-01 limit, and the action is "Replace pump bearing within 2 h" (P1). Scroll down to the Model card (F1 0.87, forecast MAPE 1.4 %). |
@@ -46,7 +46,7 @@ If Gemini is slow or down, the Copilot shows the saved answer for the demo quest
 Use these words; they show we understand the industry. They are **approaches we follow, not certifications**.
 
 - **Computational pipeline monitoring (API RP 1130 idea):** our flow-in vs flow-out leak check follows this approach.
-- **Alarm management (ISA-18.2 idea):** severity levels, duplicate-alert suppression and the acknowledge log follow this thinking: fewer, better alarms. (Mention duplicate suppression only once Biswabandita's version is merged.)
+- **Alarm management (ISA-18.2 idea):** severity levels, duplicate-alert suppression and the acknowledge log follow this thinking: fewer, better alarms.
 - **Condition-based / predictive maintenance:** fix machines when the data says so, not on a fixed calendar.
 - **Flow assurance:** keeping oil and gas moving without blockage, wax or pressure problems.
 - **KPIs on screen:** RUL (remaining useful life), MTBF, MTTR, uptime, energy intensity.

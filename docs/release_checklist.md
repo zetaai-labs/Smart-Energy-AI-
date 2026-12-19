@@ -21,10 +21,10 @@ Owner: Kuheli (backend + tag) with Shivanshu (frontend). Only Kuheli or Shivansh
 ## Final checks (plan's final checklist)
 
 - [ ] Production frontend and backend URLs open; `https://<backend>/health` → `"status":"ok"`, `"database":"connected"`, `"environment":"production"`.
-- [ ] `https://<backend>/api/copilot/status` → `"knowledge_base_ready": true`, `"llm_configured": true`.
+- [ ] Signed in on the dashboard, the Copilot answers a question without "AI model unavailable".
 - [ ] Live data moving on the Command Center for at least 30 minutes before the demo.
 - [ ] All 6 faults tested once in production (leak, blockage, overheating, bearing wear, stuck sensor, energy spike), then **Reset all to normal**.
-- [ ] Email alert received (if the email sender is merged).
+- [ ] Email alert received: Alerts Center → **Send test email** (manager), then one Demo Mode leak.
 - [ ] Copilot answers the 5 demo questions correctly. Then save them on the server: Render → Shell → `python -m copilot.demo_cache --warm`, and check with `--show`.
 - [ ] Report download works on Analytics & Reports.
 - [ ] Backup video ready (Shivanshu) and local `docker compose up` running on a second laptop.
@@ -48,5 +48,5 @@ Then GitHub → Releases → **Draft a new release** → choose tag `v1.0` → t
 |---|---|
 | Backend deploy fails or `/health` is not OK | Render → Events → **Rollback** to the last good deploy. Fix on a `fix/` branch, PR to `develop`, then `main` again. |
 | Frontend broken | Vercel → Deployments → promote the previous production deployment. |
-| Database problem | Ask Biswabandita to check Neon (Neon keeps point-in-time history for restores). |
+| Database problem | Check the Neon console (Neon keeps point-in-time history for restores). |
 | Not fixable before the demo | Run the demo from the local `docker compose up` backup. |

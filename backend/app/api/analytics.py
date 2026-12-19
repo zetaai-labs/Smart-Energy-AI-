@@ -1,5 +1,5 @@
 """Analytics, KPIs and report export (contract 4.11, 4.12), computed from the
-readings and alerts tables. Interim implementation; owner: Ravali.
+readings and alerts tables.
 """
 from __future__ import annotations
 
@@ -188,8 +188,8 @@ def energy_insights(db: Session = Depends(get_db)):
 def export_report(format: str = Query("csv", pattern="^(csv|pdf)$"), asset_id: str | None = None,
                   start_date: str | None = None, end_date: str | None = None, db: Session = Depends(get_db)):
     if format == "pdf":
-        # PDF is rendered by the frontend (print view) until a PDF library is added here
-        raise HTTPException(501, "PDF export is generated in the browser for now")
+        # By design: the Analytics page opens a print view and the browser saves it as PDF
+        raise HTTPException(501, "PDF reports are made in the browser: use the PDF report button on the Analytics page")
     end = (datetime.combine(_day(end_date), datetime.max.time(), tzinfo=timezone.utc)
            if _day(end_date) else plant.latest_data_time(db))
     start = (datetime.combine(_day(start_date), datetime.min.time(), tzinfo=timezone.utc)

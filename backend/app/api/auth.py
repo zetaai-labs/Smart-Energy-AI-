@@ -1,4 +1,6 @@
 """Sign up, sign in, and who am I. Passwords are stored only as Argon2 hashes."""
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -19,6 +21,7 @@ class SignupRequest(BaseModel):
     full_name: str = Field(max_length=120)
     email: EmailStr = Field(max_length=180)
     password: str = Field(min_length=8, max_length=128)
+    accept_terms: bool
 
     @field_validator("full_name")
     @classmethod
@@ -26,6 +29,14 @@ class SignupRequest(BaseModel):
         value = " ".join(value.split())
         if len(value) < 2:
             raise ValueError("Enter your full name")
+        return value
+
+
+    @field_validator("accept_terms")
+    @classmethod
+    def _must_accept(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("Please accept the Terms & Conditions")
         return value
 
 
@@ -50,18 +61,19 @@ def _session(user: User) -> dict:
     return {"access_token": token, "token_type": "bearer", **_profile(user)}
 
 
-@router.post("/register", response_model=LoginResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(body: SignupRequest, db: Session = Depends(get_db)):
-    """Create an operator account and sign it in. Managers are never created here."""
+    """Create an operator account. The person then signs in with it. Managers are never created here."""
     if not settings.allow_signup:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Sign-up is closed. Ask your manager for an account.")
 
-    taken = HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists. Please sign in.")
+    taken = HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists. Please log in.")
     email = body.email.strip().lower()
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         raise taken
 
-    user = User(email=email, full_name=body.full_name, hashed_password=hash_password(body.password), role="operator")
+    user = User(email=email, full_name=body.full_name, hashed_password=hash_password(body.password), role="operator",
+                terms_accepted_at=datetime.now(timezone.utc))
     db.add(user)
     try:
         db.flush()
@@ -70,7 +82,7 @@ def register(body: SignupRequest, db: Session = Depends(get_db)):
         raise taken from None
     audit.record(db, user, "auth.register")
     db.commit()
-    return _session(user)
+    return _profile(user)
 
 
 @router.post("/login", response_model=LoginResponse)

@@ -3,14 +3,21 @@
 Fault state lives in memory (one process). Run uvicorn with a single worker,
 otherwise each worker simulates its own copy of the plant.
 """
+import logging
+import math
 import random
 import threading
 from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
 
+from sqlalchemy import and_, delete, extract, or_
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.db.models import Asset, Reading
+from app.db.session import SessionLocal
+
+logger = logging.getLogger("petrosense.simulator")
 
 
 SENSOR_FIELDS = (
@@ -385,6 +392,32 @@ class SensorSimulator:
             raise
 
         return generated
+
+
+PRUNE_EVERY_S = 600
+
+
+def prune_simulated_readings(now: datetime | None = None) -> int:
+    """Keep the readings table small: 8 rows a second would be 690,000 rows a day.
+    Only touches rows this simulator wrote (they carry extra_metrics.fault_mode)."""
+    now = now or datetime.now(timezone.utc)
+    simulated = and_(
+        Reading.extra_metrics["fault_mode"].as_string().is_not(None),
+        Reading.extra_metrics["history_import_key"].as_string().is_(None),
+    )
+    old = Reading.ts < now - timedelta(days=settings.simulator_keep_days)
+    thinned = and_(
+        Reading.ts < now - timedelta(hours=settings.simulator_full_detail_hours),
+        extract("second", Reading.ts) >= max(1, math.ceil(settings.simulator_interval_seconds)),
+    )
+    with SessionLocal() as db:
+        removed = db.execute(
+            delete(Reading).where(simulated, or_(old, thinned)).execution_options(synchronize_session=False)
+        ).rowcount
+        db.commit()
+    if removed:
+        logger.info("Removed %d old simulator readings", removed)
+    return removed
 
 
 sensor_simulator = SensorSimulator()
