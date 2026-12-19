@@ -5,9 +5,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.db.models import Asset, Reading, Alert
 from app.db.session import get_db
 from app.services.anomaly_scorer import anomaly_scorer
+from app.services.sensor_simulator import (
+    SENSOR_FIELDS,
+    asset_baseline,
+    resolve_fault_type,
+    sensor_simulator,
+)
 
 router = APIRouter(prefix="/api/demo", tags=["demo"])
 
@@ -15,6 +22,20 @@ router = APIRouter(prefix="/api/demo", tags=["demo"])
 class FaultRequest(BaseModel):
     asset_id: str
     fault_type: str = "high_temperature"
+
+
+def hold_fault_in_simulator(asset: Asset, fault_type: str, reading: Reading) -> None:
+    """The live sensor loop writes a new reading every second. Keep it at the
+    injected values, otherwise its next normal reading hides the fault."""
+    baseline = asset_baseline(asset)
+    effects = {
+        field: value / baseline[field]
+        for field in SENSOR_FIELDS
+        if (value := getattr(reading, field)) is not None and baseline.get(field)
+    }
+    sensor_simulator.apply_fault(
+        asset.id, resolve_fault_type(fault_type), effects=effects
+    )
 
 
 @router.post("/inject-fault")
@@ -169,6 +190,9 @@ def inject_fault(
         db.rollback()
         raise
 
+    if settings.simulator_enabled:
+        hold_fault_in_simulator(asset, request.fault_type, new_reading)
+
     return {
         "message": "Fault injected and alert created successfully",
         "asset_id": asset.id,
@@ -229,6 +253,7 @@ def reset_asset(
 
     db.commit()
     db.refresh(new_reading)
+    sensor_simulator.clear_fault(asset.id)
 
     return {
         "message": "Asset reset successfully",
