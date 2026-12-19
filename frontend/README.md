@@ -72,8 +72,8 @@ to `GEMINI_FALLBACK_MODELS` (default `gemini-2.5-flash-lite,gemini-2.5-flash`).
 Soft dashboard theme (health-dashboard style): light cool-grey page, floating white sidebar with a
 filled indigo active pill, a header with greeting, search (Ctrl K), notifications dropdown and a
 profile menu, large rounded white cards, and pastel stat cards with coloured icon bubbles.
-No 3D and no animation (ECharts animation is off). The log in and sign up pages have their own light-blue
-illustrated look (`src/features/auth/`).
+No 3D and no animation (ECharts animation is off). The log in and sign up pages have a full-screen
+plant video behind a dark card (`src/features/auth/`, video in `src/assets/auth/`).
 
 - Tokens and classes are in `src/index.css`: `glass` (card), `tint-indigo|mint|peach|sky|rose|amber|violet`,
   `bubble`, `btn` (`btn-primary`, `btn-secondary`, `btn-accent`, `btn-danger`, `btn-success`, `btn-sm`,

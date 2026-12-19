@@ -16,10 +16,10 @@ export default function TermsDialog({ onClose, onAgree }) {
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-labelledby="terms-title" onClick={(e) => e.stopPropagation()}
         className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-xl md:p-8">
-        <h2 id="terms-title" className="text-xl font-bold text-[#1B2A5B]">Terms &amp; Conditions</h2>
+        <h2 id="terms-title" className="text-xl font-bold text-slate-900">Terms &amp; Conditions</h2>
         <dl className="mt-4 space-y-3">
           {TERMS.map(([title, text]) => (
             <div key={title}>
@@ -30,7 +30,7 @@ export default function TermsDialog({ onClose, onAgree }) {
         </dl>
         <div className="mt-6 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="btn btn-secondary">Close</button>
-          <button type="button" autoFocus onClick={onAgree} className="btn bg-[#2F6FE0] text-white hover:bg-[#2459BD]">I agree</button>
+          <button type="button" autoFocus onClick={onAgree} className="btn bg-amber-400 text-slate-900 hover:bg-amber-300">I agree</button>
         </div>
       </div>
     </div>

@@ -93,6 +93,12 @@ body {
   }
   .field:focus { border-color: #6366F1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15); }
 
+  /* Chrome paints saved logins white: keep the dark input */
+  .auth-input:-webkit-autofill {
+    -webkit-text-fill-color: #fff; caret-color: #fff;
+    box-shadow: 0 0 0 1000px #17223A inset;
+  }
+
   .chip {
     display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 9999px;
     padding: 0.35rem 0.85rem; font-size: 0.75rem; font-weight: 600;
