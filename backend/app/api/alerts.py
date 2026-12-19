@@ -6,8 +6,10 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Alert
+from app.core.security import current_user
+from app.db.models import Alert, User
 from app.db.session import get_db
+from app.services import audit
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 
@@ -61,6 +63,7 @@ def get_alerts(
 @router.post("/{alert_id}/ack")
 def acknowledge_alert(
     alert_id: int,
+    user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     alert = db.get(Alert, alert_id)
@@ -85,8 +88,9 @@ def acknowledge_alert(
         }
 
     alert.status = "ack"
-    alert.acknowledged_by = "demo_operator"
+    alert.acknowledged_by = user.full_name
     alert.acknowledged_at = datetime.now(timezone.utc)
+    audit.record(db, user, "alert.ack", alert.id, asset_id=alert.asset_id)
 
     db.commit()
     db.refresh(alert)
@@ -104,6 +108,7 @@ def acknowledge_alert(
 def resolve_alert(
     alert_id: int,
     request: ResolveAlertRequest,
+    user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     alert = db.get(Alert, alert_id)
@@ -122,9 +127,10 @@ def resolve_alert(
         }
 
     alert.status = "resolved"
-    alert.resolved_by = "demo_operator"
+    alert.resolved_by = user.full_name
     alert.resolved_at = datetime.now(timezone.utc)
     alert.resolution_note = request.resolution_note
+    audit.record(db, user, "alert.resolve", alert.id, asset_id=alert.asset_id, note=request.resolution_note)
 
     db.commit()
     db.refresh(alert)

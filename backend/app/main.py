@@ -19,11 +19,13 @@ from app.api.websocket import router as websocket_router
 from app.api.readings import router as readings_router
 from app.db.seed_readings import seed_initial_readings
 from app.api.assets import router as assets_router
+from app.api.audit import router as audit_router
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
 from app.config import settings
 from app.db.init_db import init_db
 from app.db.seed import seed_assets
+from app.db.seed_users import seed_users
 from app.db.session import SessionLocal, engine
 from app.services.sensor_simulator import sensor_simulator
 from app.services.tick_timing import run_fixed_rate
@@ -76,6 +78,8 @@ async def lifespan(app: FastAPI):
         with SessionLocal() as db:
             seed_assets(db)
             seed_initial_readings(db)
+    with SessionLocal() as db:
+        seed_users(db)
     if os.getenv("COPILOT_WARMUP", "true").lower() != "false":
         # Background thread: loading the embedding model takes a few seconds
         threading.Thread(target=copilot_warm_up, name="copilot-warmup", daemon=True).start()
@@ -124,6 +128,7 @@ app.add_middleware(
 
 app.include_router(health_router)
 app.include_router(auth_router)
+app.include_router(audit_router)
 app.include_router(assets_router)
 app.include_router(readings_router)
 app.include_router(websocket_router)

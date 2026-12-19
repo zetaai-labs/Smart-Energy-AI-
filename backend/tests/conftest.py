@@ -13,6 +13,10 @@ os.environ["ENV"] = "development"
 os.environ["SEED_ON_STARTUP"] = "true"
 os.environ["COPILOT_WARMUP"] = "false"  # don't load the embedding model in tests
 os.environ["ML_SCHEDULER"] = "false"  # no background ML jobs writing to the test DB
+os.environ["MANAGER_EMAIL"] = ""  # ignore accounts configured in backend/.env
+os.environ["MANAGER_PASSWORD"] = ""
+os.environ["SEED_DEMO_USER"] = "false"
+os.environ["ALLOW_SIGNUP"] = "true"
 os.environ["SIMULATOR_ENABLED"] = "false"  # tests drive the simulator themselves
 
 if TEST_DB.exists():
@@ -21,7 +25,13 @@ if TEST_DB.exists():
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.core.security import current_user  # noqa: E402
+from app.db.models import User  # noqa: E402
 from app.main import app  # noqa: E402
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "real_auth: use real sign-in tokens instead of the test user")
 
 
 @pytest.fixture(scope="session")
@@ -29,6 +39,18 @@ def client():
     # Using the context manager runs the lifespan (create tables + seed)
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def _signed_in(request):
+    """Tests act as a signed-in operator. Mark a test `real_auth` to use real tokens."""
+    if request.node.get_closest_marker("real_auth"):
+        yield
+        return
+    app.dependency_overrides[current_user] = lambda: User(
+        email="tester@example.com", full_name="Test Operator", role="operator")
+    yield
+    app.dependency_overrides.pop(current_user, None)
 
 
 @pytest.fixture(autouse=True)
