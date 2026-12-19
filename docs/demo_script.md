@@ -6,6 +6,7 @@ Client demo on **22 Dec 2026**. Rehearsal on **21 Dec at 5 PM**, led by Kuheli. 
 
 - [ ] Production frontend and backend open; `https://<backend>/health` returns `"status":"ok"`.
 - [ ] Live data has been moving on the Command Center for at least 30 minutes.
+- [ ] Signed in on the presenting laptop. Guests cannot inject faults on the server or acknowledge alerts.
 - [ ] Demo Mode → **Reset all to normal**, so the plant starts green.
 - [ ] Copilot answers checked: in the backend shell run `python -m copilot.demo_cache --warm` (saves the 5 demo answers in case Gemini is slow during the demo).
 - [ ] Email alert received once on the presenter's phone (needs Biswabandita's email sender; on 16 Dec only the SMTP settings exist, so check it is merged).
