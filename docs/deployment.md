@@ -25,6 +25,7 @@ docker compose up --build
 | http://localhost:8000/docs | Backend Swagger |
 | http://localhost:8000/health | Health check |
 
+- Sign in with `demo@petrosense.ai` / `Demo@12345` (manager, local only), or create an account.
 - Compose starts its own PostgreSQL container, so the shared Neon database is never touched.
 - Secrets such as `GEMINI_API_KEY` are read from `backend/.env` if that file exists. Without a key the Copilot still answers from the SOPs, marked as degraded.
 - First build takes 5–10 minutes (PyTorch CPU, Prophet, the embedding model). Later builds reuse the cache.
@@ -47,6 +48,7 @@ This is also the **demo backup** if the cloud backend is down (plan: "Cloud back
    | Variable | Value |
    |---|---|
    | `DATABASE_URL` | Neon connection string from the Neon console → Connect (keep `sslmode=require`) |
+   | `MANAGER_EMAIL` / `MANAGER_PASSWORD` | first manager account, created on the first start (password: 8+ characters) |
    | `CORS_ORIGINS` | the Vercel URL(s), comma separated, e.g. `https://petrosense.vercel.app` |
    | `GEMINI_API_KEY` | key from https://aistudio.google.com/apikey |
    | `SMTP_USER` | Gmail address that sends alert emails |

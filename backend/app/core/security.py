@@ -36,6 +36,10 @@ def create_access_token(data: dict) -> str:
 # --- request auth (Day 9: manager-only actions such as model retraining) -------------
 from fastapi import Depends, HTTPException, status  # noqa: E402
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
+
+from app.db.models import User  # noqa: E402
+from app.db.session import get_db  # noqa: E402
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -50,6 +54,21 @@ def current_claims(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)
     except jwt.PyJWTError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token",
                             headers={"WWW-Authenticate": "Bearer"}) from None
+
+
+def current_user(claims: dict = Depends(current_claims), db: Session = Depends(get_db)) -> User:
+    """The signed-in user, read from the database, or 401."""
+    user = db.get(User, int(claims["sub"])) if str(claims.get("sub", "")).isdigit() else None
+    if user is None or not user.is_active:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account not found or inactive. Sign in again.",
+                            headers={"WWW-Authenticate": "Bearer"})
+    return user
+
+
+def current_manager(user: User = Depends(current_user)) -> User:
+    if user.role != "manager":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Needs role: manager")
+    return user
 
 
 def require_role(*roles: str):

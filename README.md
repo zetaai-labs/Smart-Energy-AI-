@@ -364,6 +364,10 @@ Copy `.env.example` to a local env file and fill it in. Real values stay in loca
 | `ENV` | `development` or `production` | Production refuses a weak `JWT_SECRET` |
 | `DATABASE_URL` | Database connection | Neon string with `sslmode=require`, or `sqlite:///./local_dev.db` |
 | `JWT_SECRET` | Login token secret (32+ characters) | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | How long a sign-in lasts | `480` (8 hours) |
+| `ALLOW_SIGNUP` | Allow new operator accounts | `true` (default) |
+| `MANAGER_EMAIL` / `MANAGER_PASSWORD` | First manager account, created on startup | Set both in production |
+| `SEED_DEMO_USER` | Create `demo@petrosense.ai` (manager) | `true` only for a local database; its password is public |
 | `CORS_ORIGINS` | Frontend URLs allowed to call the API | `http://localhost:5173,https://<app>.vercel.app` |
 | `GEMINI_API_KEY` | Google Gemini key for the Copilot | Free key from https://aistudio.google.com/apikey |
 | `GEMINI_MODEL` | Gemini model | `gemini-flash-lite-latest` |
@@ -488,7 +492,10 @@ The REST API base prefix is `/api`. All timestamps use ISO 8601 UTC. Interactive
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/health` | Health check (database + asset count) |
+| POST | `/api/auth/register` | Create an operator account |
 | POST | `/api/auth/login` | User login |
+| GET | `/api/auth/me` | Signed-in user |
+| GET | `/api/audit` | Audit log (manager) |
 | GET | `/api/assets` | List monitored assets |
 | GET | `/api/readings/latest` | Latest readings |
 | GET | `/api/readings/history` | Historical readings |

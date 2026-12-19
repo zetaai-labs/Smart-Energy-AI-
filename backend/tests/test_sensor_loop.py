@@ -54,3 +54,54 @@ def test_lifespan_starts_and_stops_the_loop_only_when_enabled(client, monkeypatc
         while not events and time.monotonic() < deadline:
             time.sleep(0.01)
     assert events == ["started", "cancelled"]
+
+
+def test_demo_fault_survives_the_sensor_loop(client, db, monkeypatch):
+    """The loop must keep an injected fault until reset, with the right type."""
+    monkeypatch.setattr(settings, "simulator_enabled", True)
+    start_id = db.scalar(select(func.max(Reading.id))) or 0
+    faults = {
+        "PL-3": ("pipeline_leak", "leak"),
+        "PL-1": ("high_pressure", "blockage"),
+        "H-301": ("high_temperature", "overheating"),
+        "P-101": ("high_vibration", "high_vibration"),
+    }
+
+    def live():
+        rows = client.get("/api/anomalies").json()["anomalies"]
+        return {r["asset_id"]: r["type"] for r in rows if r["source"] == "live"}
+
+    try:
+        for asset_id, (fault, _) in faults.items():
+            body = {"asset_id": asset_id, "fault_type": fault}
+            assert client.post("/api/demo/inject-fault", json=body).status_code == 200
+        for _ in range(4):
+            main_module.generate_sensor_readings()
+
+        assert live() == {a: kind for a, (_, kind) in faults.items()}
+        segments = client.get("/api/pipeline/status").json()["segments"]
+        assert {s["segment_id"]: s["state"] for s in segments} == {
+            "PL-1": "blockage", "PL-2": "normal", "PL-3": "leak",
+        }
+
+        for asset_id in faults:
+            client.post("/api/demo/reset", params={"asset_id": asset_id})
+        main_module.generate_sensor_readings()
+        assert live() == {}
+    finally:
+        for asset_id in faults:
+            main_module.sensor_simulator.clear_fault(asset_id)
+        db.execute(delete(Reading).where(Reading.id > start_id))
+        db.commit()
+
+
+def test_healthy_pipelines_never_show_a_warning(client, db):
+    start_id = db.scalar(select(func.max(Reading.id))) or 0
+    try:
+        for _ in range(40):
+            main_module.generate_sensor_readings()
+            segments = client.get("/api/pipeline/status").json()["segments"]
+            assert {s["state"] for s in segments} == {"normal"}
+    finally:
+        db.execute(delete(Reading).where(Reading.id > start_id))
+        db.commit()

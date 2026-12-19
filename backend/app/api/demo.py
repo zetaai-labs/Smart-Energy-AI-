@@ -5,9 +5,18 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.db.models import Asset, Reading, Alert
+from app.config import settings
+from app.core.security import current_user
+from app.db.models import Alert, Anomaly, Asset, Reading, User
 from app.db.session import get_db
+from app.services import anomaly_engine, audit, plant
 from app.services.anomaly_scorer import anomaly_scorer
+from app.services.sensor_simulator import (
+    SENSOR_FIELDS,
+    asset_baseline,
+    resolve_fault_type,
+    sensor_simulator,
+)
 
 router = APIRouter(prefix="/api/demo", tags=["demo"])
 
@@ -17,9 +26,24 @@ class FaultRequest(BaseModel):
     fault_type: str = "high_temperature"
 
 
+def hold_fault_in_simulator(asset: Asset, fault_type: str, reading: Reading) -> None:
+    """The live sensor loop writes a new reading every second. Keep it at the
+    injected values, otherwise its next normal reading hides the fault."""
+    baseline = asset_baseline(asset)
+    effects = {
+        field: value / baseline[field]
+        for field in SENSOR_FIELDS
+        if (value := getattr(reading, field)) is not None and baseline.get(field)
+    }
+    sensor_simulator.apply_fault(
+        asset.id, resolve_fault_type(fault_type), effects=effects
+    )
+
+
 @router.post("/inject-fault")
 def inject_fault(
     request: FaultRequest,
+    user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     asset = db.get(Asset, request.asset_id)
@@ -113,6 +137,19 @@ def inject_fault(
         db,
     )
 
+    # Keep a record of what the anomaly engine detected. Without it, the history is
+    # empty once the asset is back to normal.
+    detected = anomaly_engine.live_anomaly(asset, plant.recent(db, asset.id, 3)[::-1])
+    if detected:
+        db.add(Anomaly(
+            asset_id=asset.id,
+            ts=new_reading.ts,
+            anomaly_type=detected["type"],
+            score=round(detected["score"] * 100, 1),
+            severity=detected["severity"],
+            details={**detected["features"], "source": "anomaly_engine"},
+        ))
+
     # Alert details based on fault type.
     alert_details = {
         "high_temperature": {
@@ -160,6 +197,7 @@ def inject_fault(
     )
 
     db.add(new_alert)
+    audit.record(db, user, "demo.inject", asset.id, fault_type=request.fault_type)
 
     try:
         db.commit()
@@ -168,6 +206,9 @@ def inject_fault(
     except Exception:
         db.rollback()
         raise
+
+    if settings.simulator_enabled:
+        hold_fault_in_simulator(asset, request.fault_type, new_reading)
 
     return {
         "message": "Fault injected and alert created successfully",
@@ -188,6 +229,7 @@ def inject_fault(
 @router.post("/reset")
 def reset_asset(
     asset_id: str,
+    user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     asset = db.get(Asset, asset_id)
@@ -226,9 +268,11 @@ def reset_asset(
         db,
         store_anomaly=False,
     )
+    audit.record(db, user, "demo.reset", asset.id)
 
     db.commit()
     db.refresh(new_reading)
+    sensor_simulator.clear_fault(asset.id)
 
     return {
         "message": "Asset reset successfully",

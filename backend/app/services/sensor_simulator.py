@@ -39,7 +39,9 @@ DECIMALS = {
 
 # Normal variation (fraction of the baseline value).
 DEFAULT_NOISE = 0.01
-NOISE = {"vibration": 0.03}
+# Flow meters are quieter: 1 % noise on inlet and outlet looks like a 2 % flow loss,
+# which the Pipeline Flow page reports as a warning on a healthy line.
+NOISE = {"vibration": 0.03, "inlet_flow": 0.005, "outlet_flow": 0.005}
 
 
 # Multiplier applied to each sensor's value while a fault is active.
@@ -149,6 +151,8 @@ class SensorSimulator:
         self._lock = threading.Lock()
         self.active_faults: dict[str, str] = {}
         self.fault_expiry: dict[str, datetime] = {}
+        # Optional multipliers that replace FAULT_MODES for one active fault.
+        self.fault_effects: dict[str, dict[str, float]] = {}
         self.previous_readings: dict[str, dict] = {}
         # Bumped on every fault change of an asset, so a deferred change
         # (applied after a DB commit) can tell whether it is still current.
@@ -180,8 +184,10 @@ class SensorSimulator:
         asset_id: str,
         fault_type: str,
         expires_at: datetime | None = None,
+        effects: dict[str, float] | None = None,
     ) -> int:
-        """Set an asset's fault (with an absolute expiry). Returns the new generation."""
+        """Set an asset's fault (with an absolute expiry). `effects` replaces the
+        FAULT_MODES multipliers. Returns the new generation."""
         if fault_type not in FAULT_MODES:
             raise ValueError(
                 f"Unsupported fault type: {fault_type}"
@@ -189,6 +195,11 @@ class SensorSimulator:
 
         with self._lock:
             self.active_faults[asset_id] = fault_type
+
+            if effects is None:
+                self.fault_effects.pop(asset_id, None)
+            else:
+                self.fault_effects[asset_id] = dict(effects)
 
             if expires_at is None:
                 self.fault_expiry.pop(asset_id, None)
@@ -224,6 +235,7 @@ class SensorSimulator:
 
             had_fault = asset_id in self.active_faults
             self.active_faults.pop(asset_id, None)
+            self.fault_effects.pop(asset_id, None)
             self.fault_expiry.pop(asset_id, None)
             self.previous_readings.pop(asset_id, None)
 
@@ -278,6 +290,7 @@ class SensorSimulator:
 
             for asset_id, _ in expired:
                 self.active_faults.pop(asset_id, None)
+                self.fault_effects.pop(asset_id, None)
                 self.fault_expiry.pop(asset_id, None)
                 self.previous_readings.pop(asset_id, None)
                 self._bump(asset_id)
@@ -298,8 +311,9 @@ class SensorSimulator:
         with self._lock:
             fault_type = fault_override or self.active_faults.get(asset.id)
             previous = self.previous_readings.get(asset.id)
+            custom = None if fault_override else self.fault_effects.get(asset.id)
 
-        effects = FAULT_MODES[fault_type] if fault_type else {}
+        effects = custom or (FAULT_MODES[fault_type] if fault_type else {})
         values = {}
 
         for field in SENSOR_FIELDS:

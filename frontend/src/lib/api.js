@@ -5,6 +5,8 @@
 //                 (empty in dev: requests go through the Vite proxy)
 // VITE_USE_MOCKS: "true" -> use src/mocks instead of the backend (mock-first rule)
 
+import { clearSession, getToken } from './session'
+
 export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 
@@ -16,7 +18,7 @@ export class ApiError extends Error {
 }
 
 async function request(path, options = {}) {
-  const token = localStorage.getItem('petrosense_token')
+  const token = getToken()
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
     headers: {
@@ -25,6 +27,11 @@ async function request(path, options = {}) {
       ...options.headers,
     },
   })
+  if (response.status === 401) {
+    // Only clear the token that was refused, not one from a newer sign-in
+    if (token && token === getToken()) clearSession()
+    throw new ApiError(401, token ? 'Your session has ended. Please sign in again.' : 'Please sign in to do this.')
+  }
   if (!response.ok) {
     let detail = response.statusText
     try {
