@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { isMuted, setMuted } from '../../lib/alarmSound'
 import { SEVERITY, severityOf } from '../../lib/severity'
 import AlertDrawer from './AlertDrawer'
+import EmailStatus from './EmailStatus'
 import { clock, dayLabel, timeAgo } from './timeFormat'
 import { useAlerts } from './useAlerts'
 
@@ -113,18 +114,21 @@ export default function AlertsCenter() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Alerts Center</h1>
-          <p className="mt-1 text-sm text-slate-600">Live alerts from the anomaly, pipeline and maintenance engines. Updates every 3 seconds.</p>
+          <p className="mt-1 text-sm text-slate-600">Live alerts from the anomaly and pipeline checks. High and critical ones can also be emailed.</p>
         </div>
-        <button
-          onClick={() => {
-            setMuted(!muted)
-            setMutedState(!muted)
-          }}
-          className="btn btn-secondary"
-          title="Alarm sound for new critical alerts"
-        >
-          {muted ? 'Sound off' : 'Sound on'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <EmailStatus />
+          <button
+            onClick={() => {
+              setMuted(!muted)
+              setMutedState(!muted)
+            }}
+            className="btn btn-secondary"
+            title="Alarm sound for new critical alerts"
+          >
+            {muted ? 'Sound off' : 'Sound on'}
+          </button>
+        </div>
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
