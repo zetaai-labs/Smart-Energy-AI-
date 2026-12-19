@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/.env, resolved from this file so it works no matter where uvicorn/pytest is started from
@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     # --- Database (Neon PostgreSQL) ---
     database_url: str
 
-    # --- Auth (used from Phase 7) ---
+    # --- Auth ---
     jwt_secret: str = "dev-secret"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 480  # one 8-hour shift
@@ -32,18 +32,24 @@ class Settings(BaseSettings):
     # --- CORS ---
     cors_origins: str = "http://localhost:5173"
 
-    # --- Email alerts (used from Phase 6) ---
+    # --- Alert engine and emails (app/services/alert_engine.py, mailer.py) ---
+    alert_monitor_enabled: bool = True  # checks the newest readings every 3 seconds
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""  # 16-character Gmail App Password
     alert_email_to: str = ""  # comma-separated recipients
-    alert_dedupe_window_seconds: int = 300  # 5-minute duplicate alert window
+    alert_dedupe_window_seconds: int = 300  # quiet time after an alert is resolved
 
     # --- Startup behaviour ---
     seed_on_startup: bool = True
     # Live simulator: one reading per asset per second into DATABASE_URL. Off by default.
     simulator_enabled: bool = False
+    simulator_interval_seconds: float = Field(1.0, ge=0.5, le=60)
+    # Readings written by the simulator: all kept for this long, then one per minute...
+    simulator_full_detail_hours: int = Field(1, ge=1)
+    # ...and deleted after this many days. Imported history is never deleted.
+    simulator_keep_days: int = Field(14, ge=1)
 
     model_config = SettingsConfigDict(env_file=str(ENV_FILE), extra="ignore")
 

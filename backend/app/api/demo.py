@@ -1,15 +1,16 @@
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.core.security import current_user
-from app.db.models import Alert, Anomaly, Asset, Reading, User
+from app.db.models import Alert, Asset, Reading, User
 from app.db.session import get_db
-from app.services import anomaly_engine, audit, plant
+from app.services import alert_engine, anomaly_engine, audit, mailer
 from app.services.anomaly_scorer import anomaly_scorer
 from app.services.sensor_simulator import (
     SENSOR_FIELDS,
@@ -19,6 +20,17 @@ from app.services.sensor_simulator import (
 )
 
 router = APIRouter(prefix="/api/demo", tags=["demo"])
+
+
+# Demo fault -> anomaly engine type, used if the engine itself does not flag the reading
+FALLBACK_TYPE = {
+    "high_temperature": "overheating",
+    "high_vibration": "high_vibration",
+    "high_pressure": "pressure_anomaly",
+    "pipeline_leak": "leak",
+    "stuck_sensor": "stuck_sensor",
+    "energy_spike": "energy_spike",
+}
 
 
 class FaultRequest(BaseModel):
@@ -70,15 +82,11 @@ def inject_fault(
     fault_values = {
         "high_temperature": {
             "temperature": (latest.temperature or 60) + 50,
-            "vibration": latest.vibration,
         },
         "high_vibration": {
-            "temperature": latest.temperature,
             "vibration": (latest.vibration or 1) + 8,
         },
         "high_pressure": {
-            "temperature": latest.temperature,
-            "vibration": latest.vibration,
             "pressure": (latest.pressure or 10) + 30,
         },
     }
@@ -86,8 +94,6 @@ def inject_fault(
     if asset.asset_type == "pipeline":
         # Pipeline blockage: upstream pressure increases and flow decreases.
         fault_values["high_pressure"] = {
-            "temperature": latest.temperature,
-            "vibration": latest.vibration,
             "pressure": (latest.pressure or 50) * 1.15,
             "inlet_pressure": (latest.inlet_pressure or 50) * 1.15,
             "inlet_flow": (latest.inlet_flow or 0) * 0.88,
@@ -96,107 +102,52 @@ def inject_fault(
 
         # Pipeline leak: outlet flow decreases and outlet pressure falls.
         fault_values["pipeline_leak"] = {
-            "temperature": latest.temperature,
-            "vibration": latest.vibration,
             "outlet_flow": (latest.inlet_flow or 0) * 0.88,
             "outlet_pressure": (latest.outlet_pressure or 0) - 3,
         }
 
+    normal_power = asset_baseline(asset).get("power_kw")
+    if normal_power:
+        fault_values["energy_spike"] = {"power_kw": normal_power * 1.25}
+    fault_values["stuck_sensor"] = {}  # the values simply stop changing
+
     if request.fault_type not in fault_values:
         raise HTTPException(
             status_code=400,
-            detail="Unsupported fault type",
+            detail="This fault type is not supported on this asset",
         )
 
-    values = fault_values[request.fault_type]
+    values = {field: getattr(latest, field) for field in SENSOR_FIELDS}
+    values.update(fault_values[request.fault_type])
 
-    # Create new sensor reading with simulated fault.
-    new_reading = Reading(
-        asset_id=asset.id,
-        ts=datetime.now(timezone.utc),
-        temperature=values.get("temperature"),
-        pressure=values.get("pressure", latest.pressure),
-        flow_rate=latest.flow_rate,
-        vibration=values.get("vibration"),
-        power_kw=latest.power_kw,
-        inlet_pressure=values.get("inlet_pressure", latest.inlet_pressure),
-        outlet_pressure=values.get("outlet_pressure", latest.outlet_pressure),
-        inlet_flow=values.get("inlet_flow", latest.inlet_flow),
-        outlet_flow=values.get("outlet_flow", latest.outlet_flow),
-        fault_label=request.fault_type,
-        extra_metrics={"simulated_fault": True},
-    )
-
-    db.add(new_reading)
+    # A frozen sensor only shows over several readings, so it needs more than one row.
+    now = datetime.now(timezone.utc)
+    count = anomaly_engine.STUCK_READINGS if request.fault_type == "stuck_sensor" else 1
+    readings = [
+        Reading(
+            asset_id=asset.id,
+            ts=now - timedelta(seconds=count - 1 - i),
+            **values,
+            fault_label=request.fault_type,
+            extra_metrics={"simulated_fault": True},
+        )
+        for i in range(count)
+    ]
+    db.add_all(readings)
     db.flush()
+    new_reading = readings[-1]
 
-    # Score the newly created reading and add any anomaly
-    # to the same database transaction.
+    # Sensor health check on the new reading, stored in the same transaction.
     anomaly_result = anomaly_scorer.score_and_store(
         new_reading,
         db,
     )
 
-    # Keep a record of what the anomaly engine detected. Without it, the history is
-    # empty once the asset is back to normal.
-    detected = anomaly_engine.live_anomaly(asset, plant.recent(db, asset.id, 3)[::-1])
-    if detected:
-        db.add(Anomaly(
-            asset_id=asset.id,
-            ts=new_reading.ts,
-            anomaly_type=detected["type"],
-            score=round(detected["score"] * 100, 1),
-            severity=detected["severity"],
-            details={**detected["features"], "source": "anomaly_engine"},
-        ))
-
-    # Alert details based on fault type.
-    alert_details = {
-        "high_temperature": {
-            "title": "High Temperature Detected",
-            "message": "Abnormally high temperature detected in asset.",
-            "recommended_action": (
-                "Inspect cooling system and check operating temperature."
-            ),
-        },
-        "high_vibration": {
-            "title": "High Vibration Detected",
-            "message": "Abnormally high vibration detected in asset.",
-            "recommended_action": (
-                "Inspect bearings, alignment, and mechanical components."
-            ),
-        },
-        "high_pressure": {
-            "title": "High Pressure Detected",
-            "message": "Abnormally high pressure detected in asset.",
-            "recommended_action": (
-                "Inspect pressure control valves and pipeline conditions."
-            ),
-        },
-        "pipeline_leak": {
-            "title": "Possible Pipeline Leak",
-            "message": "Outlet flow is about 12% lower than inlet flow.",
-            "recommended_action": (
-                "Isolate the segment valves and send a field crew (SOP-PL-01)."
-            ),
-        },
-    }
-
-    details = alert_details[request.fault_type]
-
-    # Automatically create alert.
-    new_alert = Alert(
-        asset_id=asset.id,
-        severity="high",
-        status="open",
-        alert_type=request.fault_type,
-        title=details["title"],
-        message=details["message"],
-        recommended_action=details["recommended_action"],
-        email_sent=False,
-    )
-
-    db.add(new_alert)
+    # The fault stays until reset, so judge it as if it had already lasted 3 readings.
+    newest_first = readings[::-1] if count > 1 else [new_reading] * 3
+    detected = anomaly_engine.live_anomaly(asset, newest_first) or anomaly_engine.describe_row(
+        asset, new_reading, FALLBACK_TYPE[request.fault_type], 85)
+    new_alert, is_new = alert_engine.raise_alert(db, asset, new_reading, detected, window_s=0)
     audit.record(db, user, "demo.inject", asset.id, fault_type=request.fault_type)
 
     try:
@@ -207,11 +158,14 @@ def inject_fault(
         db.rollback()
         raise
 
+    if is_new:
+        mailer.notify([new_alert.id])
+
     if settings.simulator_enabled:
         hold_fault_in_simulator(asset, request.fault_type, new_reading)
 
     return {
-        "message": "Fault injected and alert created successfully",
+        "message": "Fault injected and alert created" if is_new else "Fault injected; this alert was already open",
         "asset_id": asset.id,
         "fault_type": request.fault_type,
         "reading_id": new_reading.id,
@@ -268,6 +222,14 @@ def reset_asset(
         db,
         store_anomaly=False,
     )
+    resolved = db.scalars(
+        select(Alert).where(Alert.asset_id == asset.id, Alert.status != "resolved")
+    ).all()
+    for alert in resolved:
+        alert.status = "resolved"
+        alert.resolved_by = user.full_name
+        alert.resolved_at = datetime.now(timezone.utc)
+        alert.resolution_note = "Demo Mode reset"
     audit.record(db, user, "demo.reset", asset.id)
 
     db.commit()
@@ -279,4 +241,5 @@ def reset_asset(
         "asset_id": asset.id,
         "reading_id": new_reading.id,
         "fault_label": new_reading.fault_label,
+        "alerts_resolved": len(resolved),
     }
