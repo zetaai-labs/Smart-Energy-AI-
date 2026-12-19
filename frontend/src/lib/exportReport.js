@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 import { API_URL } from './api'
+import { getToken } from './session'
 import { usingMocks } from './dataMode'
 
 function download(blob, name) {
@@ -28,7 +29,7 @@ export async function exportReport(format, { rows, html, assetId }) {
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')
   if (!usingMocks()) {
     try {
-      const token = localStorage.getItem('petrosense_token')
+      const token = getToken()
       const qs = new URLSearchParams({ format, ...(assetId ? { asset_id: assetId } : {}) })
       const res = await fetch(`${API_URL}/api/reports/export?${qs}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
       if (res.ok) {

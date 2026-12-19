@@ -6,6 +6,7 @@ import { plantHealth } from '../data/derive'
 import { timeAgo } from '../features/alerts/timeFormat'
 import { isMuted, setMuted } from '../lib/alarmSound'
 import { USE_MOCKS } from '../lib/api'
+import { clearSession, getRole, getUser } from '../lib/session'
 import { severityOf } from '../lib/severity'
 import { useAlertStore } from '../store/alerts'
 import { useLive, useUi } from '../store/live'
@@ -110,8 +111,8 @@ function Notifications() {
 function Profile() {
   const { open, setOpen, ref } = usePopover()
   const navigate = useNavigate()
-  const user = localStorage.getItem('petrosense_user')
-  const role = localStorage.getItem('petrosense_role') || (user ? 'operator' : 'guest')
+  const user = getUser()
+  const role = getRole()
   const name = user || 'Guest'
   const initials = name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
   return (
@@ -133,9 +134,7 @@ function Profile() {
           {user ? (
             <button
               onClick={() => {
-                localStorage.removeItem('petrosense_token')
-                localStorage.removeItem('petrosense_user')
-                localStorage.removeItem('petrosense_role')
+                clearSession()
                 navigate('/')
               }}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-rose-600 hover:bg-rose-50"
@@ -161,7 +160,7 @@ export default function TopBar() {
   const latest = useLive((s) => s.latest)
   const health = plantHealth(assets, latest)
   const [muted, setMutedState] = useState(isMuted)
-  const user = localStorage.getItem('petrosense_user')
+  const user = getUser()
   const today = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (

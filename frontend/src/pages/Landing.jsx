@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Activity, ArrowRight, Bot, LogIn, Wrench } from 'lucide-react'
+import { Activity, ArrowRight, Bot, LogIn, UserPlus, Wrench } from 'lucide-react'
 import { toast } from 'sonner'
 import Logo from '../layout/Logo'
-import { API_URL } from '../lib/api'
-import { usingMocks } from '../lib/dataMode'
+import { API_URL, getJSON, USE_MOCKS } from '../lib/api'
+import { getToken, getUser, saveSession } from '../lib/session'
 
 const FEATURES = [
   { icon: Activity, title: 'Live monitoring', text: 'Pumps, compressors and pipelines with anomaly detection.' },
@@ -12,61 +12,111 @@ const FEATURES = [
   { icon: Bot, title: 'AI Copilot', text: 'Ask questions and get answers based on plant SOPs.' },
 ]
 
-function LoginForm({ onDone }) {
-  const [email, setEmail] = useState('demo@petrosense.ai')
-  const [password, setPassword] = useState('')
+// FastAPI sends `detail` as text, or as a list of field errors (422)
+function errorText(data, fallback) {
+  if (typeof data.detail === 'string') return data.detail
+  return data.detail?.[0]?.msg?.replace(/^Value error, /, '') || fallback
+}
+
+async function authRequest(path, options) {
+  let res
+  try {
+    res = await fetch(`${API_URL}/api/auth/${path}`, { method: 'POST', ...options })
+  } catch {
+    throw new Error('Backend not reachable. You can continue as a guest.')
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(errorText(data, res.status >= 500 ? 'Backend not reachable. You can continue as a guest.' : 'Something went wrong'))
+  return data
+}
+
+const signIn = ({ email, password }) => authRequest('login', { body: new URLSearchParams({ username: email, password }) })
+const signUp = ({ name, email, password }) =>
+  authRequest('register', {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ full_name: name, email, password }),
+  })
+
+function Field({ label, ...props }) {
+  return (
+    <label className="block text-sm font-medium text-slate-700">
+      {label}
+      <input required className="field mt-1.5 w-full py-2.5" {...props} />
+    </label>
+  )
+}
+
+function AuthForm({ onDone }) {
+  const [mode, setMode] = useState('signin')
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
+  const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const creating = mode === 'signup'
+  const bind = (key) => ({ name: key, value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) })
+
+  const switchTo = (next) => {
+    setMode(next)
+    setError('')
+  }
 
   const submit = async (e) => {
     e.preventDefault()
-    if (usingMocks()) {
+    if (USE_MOCKS) {
       onDone()
       return
     }
+    if (creating && form.password !== form.confirm) {
+      setError('The two passwords do not match')
+      return
+    }
+    setError('')
     setBusy(true)
     try {
-      const res = await fetch(`${API_URL}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ username: email, password }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.detail || 'Login failed')
-      localStorage.setItem('petrosense_token', data.access_token)
-      localStorage.setItem('petrosense_user', data.full_name || data.email)
-      localStorage.setItem('petrosense_role', data.role || 'operator')
+      const data = await (creating ? signUp(form) : signIn(form))
+      saveSession(data)
       toast.success(`Welcome, ${data.full_name || data.email}`)
       onDone()
     } catch (err) {
-      toast.error(err.message === 'Failed to fetch' ? 'Backend not reachable' : err.message)
+      setError(err.message)
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 text-left">
-      <label className="block text-sm font-medium text-slate-700">
-        Email
-        <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required autoComplete="username"
-          className="field mt-1.5 w-full py-2.5" />
-      </label>
-      <label className="block text-sm font-medium text-slate-700">
-        Password
-        <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required autoComplete="current-password"
-          className="field mt-1.5 w-full py-2.5" />
-      </label>
-      <button disabled={busy} className="btn btn-primary btn-lg w-full">
-        <LogIn size={15} /> {busy ? 'Signing in…' : 'Sign in'}
-      </button>
-    </form>
+    <>
+      <div className="mb-6 flex rounded-full bg-slate-100 p-1">
+        {[['signin', 'Sign in'], ['signup', 'Create account']].map(([id, label]) => (
+          <button key={id} type="button" onClick={() => switchTo(id)} aria-pressed={mode === id}
+            className={`flex-1 rounded-full px-4 py-2 text-sm font-semibold ${mode === id ? 'bg-indigo-500 text-white' : 'text-slate-500 hover:text-slate-900'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <form onSubmit={submit} className="space-y-4 text-left">
+        {creating && <Field label="Full name" type="text" minLength={2} maxLength={120} autoComplete="name" {...bind('name')} />}
+        <Field label="Email" type="email" maxLength={180} autoComplete="username" {...bind('email')} />
+        <Field label={creating ? 'Password (at least 8 characters)' : 'Password'} type="password" minLength={creating ? 8 : undefined} maxLength={128}
+          autoComplete={creating ? 'new-password' : 'current-password'} {...bind('password')} />
+        {creating && <Field label="Confirm password" type="password" autoComplete="new-password" {...bind('confirm')} />}
+        {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-600">{error}</p>}
+        <button disabled={busy} className="btn btn-primary btn-lg w-full">
+          {creating ? <UserPlus size={15} /> : <LogIn size={15} />} {busy ? 'Please wait…' : creating ? 'Create account' : 'Sign in'}
+        </button>
+      </form>
+    </>
   )
 }
 
 export default function Landing() {
   const navigate = useNavigate()
-  const user = localStorage.getItem('petrosense_user')
+  const [user, setUser] = useState(getUser)
   const enter = () => navigate('/command-center')
+
+  // An expired session is cleared by the API client: then show the form again
+  useEffect(() => {
+    if (getToken()) getJSON('/api/auth/me').catch(() => setUser(getUser()))
+  }, [])
 
   return (
     <div className="app-bg flex min-h-screen items-center justify-center p-4 md:p-8">
@@ -103,13 +153,13 @@ export default function Landing() {
         {/* right: sign in */}
         <div className="flex flex-col justify-center p-8 md:p-12">
           <h2 className="text-2xl font-bold text-slate-900">{user ? `Welcome back, ${user.split(/[\s@]/)[0]}` : 'Welcome'}</h2>
-          <p className="mt-1 text-sm text-slate-500">{user ? 'You are signed in.' : 'Sign in to your control room, or continue as a guest.'}</p>
+          <p className="mt-1 text-sm text-slate-500">{user ? 'You are signed in.' : 'Sign in to manage alerts and run demos, or look around as a guest.'}</p>
           <div className="mt-8">
             {user ? (
               <button onClick={enter} className="btn btn-primary btn-lg w-full">Open dashboard <ArrowRight size={16} /></button>
             ) : (
               <>
-                <LoginForm onDone={enter} />
+                <AuthForm onDone={enter} />
                 <div className="my-5 flex items-center gap-3 text-xs text-slate-400"><span className="h-px flex-1 bg-slate-200" />or<span className="h-px flex-1 bg-slate-200" /></div>
                 <button onClick={enter} className="btn btn-secondary btn-lg w-full">Continue as guest <ArrowRight size={16} /></button>
               </>
