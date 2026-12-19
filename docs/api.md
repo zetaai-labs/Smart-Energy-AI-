@@ -1,9 +1,9 @@
-# PetroSense AI â€“ API Contract
+# PetroSense AI – API Contract
 
 **Project:** PetroSense AI
 **Version:** 1.0 (Day 1 Draft)
 **Date:** 8 December 2026
-**Status:** Draft â€“ endpoint ownership confirmed for Pavani and Ravali; remaining schemas require owner review.
+**Status:** Draft – endpoint ownership confirmed for Pavani and Ravali; remaining schemas require owner review.
 
 ---
 
@@ -44,12 +44,12 @@ Example:
 
 Use consistent engineering units across the application:
 
-- Flow: mÂ³/h
-- Temperature: Â°C
+- Flow: m³/h
+- Temperature: °C
 - Power: kW
 - Energy: kWh
-- Energy intensity: kWh per mÂ³ moved
-- Estimated cost: â‚¹
+- Energy intensity: kWh per m³ moved
+- Estimated cost: ₹
 
 ### 3.3 Severity
 
@@ -96,7 +96,7 @@ Request body:
 }
 ```
 
-Expected response structure â€“ to be confirmed:
+Expected response structure – to be confirmed:
 
 ```json
 {
@@ -284,16 +284,17 @@ Returns detected anomalies by combining live anomaly detection results with prev
     {
       "asset_id": "P-101",
       "score": 0.95,
-      "severity": "Critical",
-      "type": "bearing_wear",
+      "severity": "critical",
+      "type": "high_vibration",
       "features": {
-        "isolation_forest_score": 0.95,
-        "rule_score": 95
+        "vibration": 10.1,
+        "if_score": 57.0,
+        "rule_score": 95.0
       },
-      "detected_at": "2026-12-18T10:30:00",
+      "detected_at": "2026-12-18T10:30:00+00:00",
       "source": "live",
-      "recommended_action": "Inspect the bearing and check vibration levels.",
-      "sop": "SOP-SF-01"
+      "recommended_action": "Check bearings and alignment; plan a bearing replacement.",
+      "sop": "SOP-MT-01"
     }
   ],
   "count": 1,
@@ -309,7 +310,7 @@ Returns detected anomalies by combining live anomaly detection results with prev
 |---|---|
 | `asset_id` | Unique asset identifier. |
 | `score` | Anomaly score between 0 and 1 in the API response. |
-| `severity` | Normal, Low, Medium, High, or Critical. |
+| `severity` | `low`, `medium`, `high` or `critical` (lowercase). |
 | `type` | Detected anomaly category. |
 | `features` | Supporting detection details. |
 | `detected_at` | Detection timestamp. |
@@ -332,7 +333,7 @@ The anomaly engine combines:
 
 The engine combines the applicable detection results to produce an anomaly score and severity.
 
-The internal anomaly score uses a 0â€“100 scale. The API response exposes the score on a 0â€“1 scale.
+The internal anomaly score uses a 0–100 scale. The API response exposes the score on a 0–1 scale.
 
 An anomaly is flagged when the configured threshold is reached for consecutive readings or when a critical score or safety condition is detected.
 
@@ -340,14 +341,14 @@ An anomaly is flagged when the configured threshold is reached for consecutive r
 
 ### Anomaly Score Thresholds
 
-The following thresholds are expressed on the API's 0â€“1 score scale:
+The following thresholds are expressed on the API's 0–1 score scale:
 
 | Score | Severity |
 |---|---|
 | Below 0.60 | Normal |
-| 0.60â€“0.69 | Low |
-| 0.70â€“0.79 | Medium |
-| 0.80â€“0.89 | High |
+| 0.60–0.69 | Low |
+| 0.70–0.79 | Medium |
+| 0.80–0.89 | High |
 | 0.90 and above | Critical |
 
 ### Heatmap Endpoint
@@ -361,7 +362,7 @@ Returns anomaly scores grouped by asset and time.
 
 | Parameter | Description |
 |---|---|
-| `hours` | Number of historical hours to retrieve. Allowed range: 1â€“168. Default: 24. |
+| `hours` | Number of historical hours to retrieve. Allowed range: 1–168. Default: 24. |
 
 **Response Fields:**
 
@@ -471,7 +472,7 @@ Monitors pipeline flow conditions and detects possible leaks, blockages, pressur
 
 **3. Temperature Monitoring**
 
-- Normal operating temperature range: 40â€“52Â°C.
+- Normal operating temperature range: 40–52°C.
 - Detects temperature above the normal operating range.
 - Checks for possible heater faults at higher temperatures.
 - Applies critical temperature alerts when configured limits are exceeded.
@@ -513,7 +514,7 @@ Each prediction has:
 - `decided_by`
 - `limit_breaches`
 - `top_reasons` (numeric `impact`)
-- `recommendation` (action, priority P1â€“P4, SOP, window)
+- `recommendation` (action, priority P1–P4, SOP, window)
 
 **Status:** Done. Full JSON with field meanings: [ml_outputs.md](ml_outputs.md#1-prediction-get-apimaintenancepredictions).
 
@@ -538,7 +539,7 @@ Response fields:
 - `points[]` (`ds`, `yhat`, `yhat_lower`, `yhat_upper`)
 - `actual[]`
 - `peak_warnings[]`
-- `summary` (average/peak kW, kWh, â‚¹ cost)
+- `summary` (average/peak kW, kWh, ₹ cost)
 - `mape`
 - `model_version`
 - `data_source`
@@ -555,7 +556,7 @@ Response fields:
 |---|---|---|---|
 | GET | `/ml/metrics` | None | Model card: versions, F1/precision/recall/AUC, RUL MAE, forecast MAPE (holdout + live check), AI4I baseline. |
 | GET | `/ml/status` | None | Scheduler jobs (last run, failures) and model load times. |
-| POST | `/ml/retrain` | Manager JWT | Body `{"target": "all" \| "maintenance" \| "forecast"}` â†’ 202, retrains in the background, hot-swaps the models. Possible errors: 401 / 403 / 409 / 422. |
+| POST | `/ml/retrain` | Manager JWT | Body `{"target": "all" \| "maintenance" \| "forecast"}` → 202, retrains in the background, hot-swaps the models. Possible errors: 401 / 403 / 409 / 422. |
 | GET | `/ml/retrain` | None | Progress and result of the last retrain. |
 
 **Status:** Done. Examples: [ml_outputs.md](ml_outputs.md#3-retrain-post-apimlretrain-manager-only).
@@ -577,8 +578,8 @@ Expected KPI fields from the project plan:
 - MTBF
 - MTTR
 - Alerts by severity
-- Energy intensity (kWh per mÂ³ moved)
-- Estimated cost in â‚¹
+- Energy intensity (kWh per m³ moved)
+- Estimated cost in ₹
 
 Suggested optional filters, subject to implementation:
 
@@ -717,8 +718,8 @@ Request:
 
 | Field | Type | Notes |
 |---|---|---|
-| `question` | string, 1â€“1000 chars | Required |
-| `asset_id` | string or null | Optional focus asset; unknown ID â†’ 422 |
+| `question` | string, 1–1000 chars | Required |
+| `asset_id` | string or null | Optional focus asset; unknown ID → 422 |
 | `history` | list, max 20 | Previous turns; the last 6 are used |
 | `stream` | bool, default `true` | `false` returns the final JSON only |
 
@@ -833,10 +834,10 @@ Interim implementations allow the UI to run on real data. Owners may replace the
 
 | Route | Implementation |
 |---|---|
-| `GET /anomalies?asset_id&severity&from&to` | `app/api/anomalies.py`: combines live anomalies from the anomaly engine with stored anomaly records. Live detection uses Isolation Forest, baseline rules, SOP-SF-01 critical limits and pipeline leak/blockage detection. Returns score 0â€“1, severity, type, features, detection time and source. Live anomalies may also include `recommended_action` and `sop`. Owner: Pavani. |
+| `GET /anomalies?asset_id&severity&from&to` | `app/api/anomalies.py`: combines live anomalies from the anomaly engine with stored anomaly records. Live detection uses Isolation Forest, baseline rules, SOP-SF-01 critical limits and pipeline leak/blockage detection. Returns score 0–1, severity, type, features, detection time and source. Live anomalies may also include `recommended_action` and `sop`. Owner: Pavani. |
 | `GET /anomalies/heatmap?hours=24` | Returns `hours`, `assets`, `cells` and `data_until` for the requested historical period. |
 | `GET /pipeline/status` | `app/api/pipeline.py`: combines pipeline detector results and plant mass-balance calculations. Returns segment information, flow and pressure measurements, flow loss, state, leak position, severity and issues. Owner: Pavani. |
-| `GET /maintenance/predictions` | `ml.maintenance.service.predict_all` â†’ predictions with asset ID, failure probability, RUL, risk, reasons, recommendation and model version. Returns 503 if models are not trained. |
+| `GET /maintenance/predictions` | `ml.maintenance.service.predict_all` → predictions with asset ID, failure probability, RUL, risk, reasons, recommendation and model version. Returns 503 if models are not trained. |
 | `GET /forecast/energy?horizon=7d` | `ml.forecasting.service.get_energy_forecast`; supported horizons include `24h`, `3d` and `7d`. Returns 503 if the model is missing. |
 | `GET /analytics/kpis`, `/trends`, `/history-compare`, `/energy-insights` | `app/api/analytics.py` uses readings and alerts tables. `history-compare` takes `a_start`, `a_end`, `b_start`, `b_end` (ISO timestamps). Owner: Ravali. |
 | `GET /reports/export?format=csv` | Generates a daily per-asset CSV. `format=pdf` currently returns 501; the frontend prints a one-page PDF in the browser. |
