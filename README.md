@@ -476,6 +476,8 @@ After the Vercel URL is known, add it to `CORS_ORIGINS` on Render and redeploy t
 | Document | What it covers |
 |---|---|
 | [docs/BEGINNER_GUIDE.md](docs/BEGINNER_GUIDE.md) | **Start here:** every page and button, the workflow and the database, in simple words |
+| [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md) | **For client questions:** high- and low-level design, CORS, security, scaling, with ready answers |
+| [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md) | Every table and column, how the backend uses them, with ready answers |
 | [docs/architecture.md](docs/architecture.md) | How the parts fit together, the Copilot pipeline, security |
 | [docs/api.md](docs/api.md) | API contract |
 | [docs/anomaly_design.md](docs/anomaly_design.md) | Anomaly and pipeline detection |

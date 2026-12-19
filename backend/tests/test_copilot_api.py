@@ -65,6 +65,19 @@ def test_latest_readings_tool_has_units_and_normal_values(client):
     assert "flow_imbalance_pct" in reading
 
 
+def test_latest_readings_tool_status_follows_the_newest_reading(client):
+    """It used to return the columns in `assets`, which always say normal / 100."""
+    client.post("/api/demo/reset", params={"asset_id": "P-101"})
+    normal = tools.latest_readings("P-101")["assets"][0]
+    client.post("/api/demo/inject-fault", json={"asset_id": "P-101", "fault_type": "high_vibration"})
+    faulty = tools.latest_readings("P-101")["assets"][0]
+    client.post("/api/demo/reset", params={"asset_id": "P-101"})
+
+    assert normal["status"] == "normal"
+    assert faulty["status"] == "critical"
+    assert faulty["health_score"] < normal["health_score"]
+
+
 def test_tools_reject_unknown_asset(client):
     with pytest.raises(ValueError, match="Unknown asset_id"):
         tools.latest_readings("X-999")
