@@ -2,34 +2,19 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, Lock, Mail, User } from 'lucide-react'
 import { toast } from 'sonner'
-import AuthScene, { AroundCard } from '../features/auth/AuthScene'
+import PlantBackground from '../features/auth/PlantBackground'
 import TermsDialog from '../features/auth/TermsDialog'
 import { logIn, signUp } from '../features/auth/authApi'
+import Logo from '../layout/Logo'
 import { USE_MOCKS } from '../lib/api'
 import { saveSession, useSession } from '../lib/session'
-
-function Avatar() {
-  return (
-    <svg viewBox="0 0 100 100" className="absolute left-1/2 top-0 h-24 w-24 -translate-x-1/2 -translate-y-1/2 drop-shadow-lg" aria-hidden>
-      <defs>
-        <linearGradient id="av-bg" x1="0" x2="1" y1="0.2" y2="0.8">
-          <stop stopColor="#2F7BEF" /><stop offset="0.55" stopColor="#9A6BE8" /><stop offset="1" stopColor="#F2708F" />
-        </linearGradient>
-        <clipPath id="av-clip"><circle cx="50" cy="50" r="42" /></clipPath>
-      </defs>
-      <circle cx="50" cy="50" r="50" fill="#fff" />
-      <circle cx="50" cy="50" r="42" fill="url(#av-bg)" />
-      <g clipPath="url(#av-clip)" fill="#fff"><circle cx="50" cy="41" r="15" /><ellipse cx="50" cy="80" rx="27" ry="20" /></g>
-    </svg>
-  )
-}
 
 function Input({ icon: Icon, label, children, ...props }) {
   return (
     <div className="relative">
-      <Icon size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#3B7BEA]" strokeWidth={2.2} fill="#3B7BEA40" aria-hidden />
+      <Icon size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-amber-400" aria-hidden />
       <input required aria-label={label} placeholder={label} {...props}
-        className="w-full rounded-xl border border-[#D3DEF3] bg-white/90 py-3 pl-11 pr-11 text-[15px] text-[#1B2A5B] shadow-[0_2px_6px_-3px_rgba(47,111,224,0.35)] outline-none placeholder:text-slate-500 focus:border-[#3B7BEA] focus:ring-3 focus:ring-[#3B7BEA]/20" />
+        className="auth-input w-full rounded-lg border border-white/20 bg-[#0B1220]/60 py-3 pl-11 pr-11 text-[15px] text-white outline-none placeholder:text-slate-300 focus:border-amber-400 focus:ring-3 focus:ring-amber-400/25" />
       {children}
     </div>
   )
@@ -40,7 +25,7 @@ function PasswordInput(props) {
   return (
     <Input icon={Lock} type={visible ? 'text' : 'password'} maxLength={128} {...props}>
       <button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? 'Hide password' : 'Show password'}
-        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-[#7C97CF] hover:text-[#2F6FE0]">
+        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-300 hover:text-white">
         {visible ? <Eye size={18} /> : <EyeOff size={18} />}
       </button>
     </Input>
@@ -49,34 +34,47 @@ function PasswordInput(props) {
 
 function AuthPage({ title, subtitle, children }) {
   return (
-    <div className="relative flex min-h-screen items-center justify-center px-4 pb-10 pt-20">
-      <AuthScene />
-      <main className="relative w-full max-w-[440px]">
-        <div className="relative rounded-[32px] border-2 border-white bg-white/75 px-6 pb-8 pt-16 shadow-[0_30px_70px_-30px_rgba(38,84,170,0.55)] backdrop-blur-md sm:px-10">
-          <Avatar />
-          <p className="text-center text-xs font-semibold uppercase tracking-[0.18em] text-[#3B7BEA]">PetroSense AI</p>
-          <h1 className="mt-1 text-center text-[28px] font-bold tracking-tight text-[#1B2A5B]">{title}</h1>
-          <p className="mb-6 text-center text-[15px] text-slate-500">{subtitle}</p>
-          {children}
+    <div className="relative min-h-screen">
+      <PlantBackground />
+      <div className="relative mx-auto flex min-h-screen max-w-7xl flex-col items-center justify-center gap-12 px-4 py-8 lg:flex-row lg:items-stretch lg:justify-between lg:px-12 lg:py-12">
+        <div className="hidden max-w-lg flex-col justify-between text-white lg:flex">
+          <div className="flex items-center gap-3">
+            <Logo size={40} />
+            <span className="text-xl font-bold tracking-tight">PetroSense AI</span>
+          </div>
+          <div>
+            <span className="block h-1 w-14 rounded-full bg-amber-400" />
+            <p className="mt-5 text-4xl font-bold leading-tight tracking-tight">Your whole plant,<br />live, in one screen.</p>
+            <p className="mt-3 text-base text-slate-200">Live monitoring, early leak warnings and maintenance predictions for oil &amp; gas operations.</p>
+          </div>
         </div>
-        <AroundCard />
-      </main>
+
+        <main className="my-auto w-full max-w-[430px] rounded-2xl border border-white/15 border-t-amber-400/90 bg-[#0F1829]/75 px-6 py-8 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)] backdrop-blur-md sm:px-9">
+          <div className="mb-6 flex items-center gap-2.5 text-white lg:hidden">
+            <Logo size={32} />
+            <span className="text-lg font-bold tracking-tight">PetroSense AI</span>
+          </div>
+          <h1 className="text-[28px] font-bold tracking-tight text-white">{title}</h1>
+          <p className="mb-6 mt-1 text-[15px] text-slate-300">{subtitle}</p>
+          {children}
+        </main>
+      </div>
     </div>
   )
 }
 
 const ErrorText = ({ children }) =>
-  children ? <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{children}</p> : null
+  children ? <p role="alert" className="rounded-lg border border-rose-400/40 bg-rose-950/70 px-3 py-2 text-sm text-rose-100">{children}</p> : null
 
 function SubmitButton({ busy, children }) {
   return (
-    <button disabled={busy} className="w-full cursor-pointer rounded-xl bg-linear-to-r from-[#2459D3] to-[#4E97F8] py-3 text-lg font-semibold text-white shadow-[0_12px_22px_-12px_rgba(36,89,211,0.9)] hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2459D3] disabled:opacity-60">
+    <button disabled={busy} className="w-full cursor-pointer rounded-lg bg-amber-400 py-3 text-base font-bold text-[#0F1829] hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:opacity-60">
       {busy ? 'Please wait…' : children}
     </button>
   )
 }
 
-const linkClass = 'font-bold text-[#1F3F94] hover:underline'
+const linkClass = 'font-semibold text-amber-300 hover:underline'
 
 // Runs an async form action and keeps its error text and busy state
 function useSubmit(action) {
@@ -119,10 +117,10 @@ export function SignUp() {
         <Input icon={Mail} label="Email Address" type="email" maxLength={180} autoComplete="email" {...bind('email')} />
         <PasswordInput label="Create Password" minLength={8} title="At least 8 characters" autoComplete="new-password" {...bind('password')} />
         <PasswordInput label="Confirm Password" autoComplete="new-password" {...bind('confirm')} />
-        <p className="text-xs text-slate-500">Use at least 8 characters for your password.</p>
-        <div className="flex items-center gap-2.5 text-sm text-slate-600">
+        <p className="text-xs text-slate-300">Use at least 8 characters for your password.</p>
+        <div className="flex items-center gap-2.5 text-sm text-slate-200">
           <input id="terms" type="checkbox" required checked={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.checked })}
-            className="h-4.5 w-4.5 accent-[#2F6FE0]" />
+            className="h-4.5 w-4.5 accent-amber-400" />
           <span>
             <label htmlFor="terms">I agree to the </label>
             <button type="button" onClick={() => setShowTerms(true)} className={`cursor-pointer ${linkClass}`}>Terms &amp; Conditions</button>
@@ -131,7 +129,7 @@ export function SignUp() {
         <ErrorText>{error}</ErrorText>
         <SubmitButton busy={busy}>Sign Up</SubmitButton>
       </form>
-      <p className="mt-5 text-center text-sm text-slate-600">Already have an account? <Link to="/login" className={linkClass}>Log In</Link></p>
+      <p className="mt-5 text-center text-sm text-slate-200">Already have an account? <Link to="/login" className={linkClass}>Log In</Link></p>
       {showTerms && (
         <TermsDialog onClose={() => setShowTerms(false)} onAgree={() => { setForm({ ...form, terms: true }); setShowTerms(false) }} />
       )}
@@ -161,7 +159,7 @@ export function LogIn() {
         <ErrorText>{error}</ErrorText>
         <SubmitButton busy={busy}>Log In</SubmitButton>
       </form>
-      <p className="mt-5 text-center text-sm text-slate-600">New here? <Link to="/signup" className={linkClass}>Create an account</Link></p>
+      <p className="mt-5 text-center text-sm text-slate-200">New here? <Link to="/signup" className={linkClass}>Create an account</Link></p>
     </AuthPage>
   )
 }
