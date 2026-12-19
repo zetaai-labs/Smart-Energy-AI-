@@ -1,4 +1,5 @@
 import asyncio
+import importlib
 import logging
 import os
 import threading
@@ -82,6 +83,17 @@ async def repeat(job, every_s: float) -> None:
         await asyncio.sleep(every_s)
 
 
+def load_shared_libraries() -> None:
+    """Import the big libraries once, before any background thread starts. The alert monitor, the
+    ML scheduler and the Copilot all use them; when their threads did the first import at the same
+    moment, numpy could stay half loaded and every score failed until a restart."""
+    for name in ("numpy", "pandas", "scipy.sparse", "sklearn.ensemble"):
+        try:
+            importlib.import_module(name)
+        except ImportError:  # ML packages are optional
+            logger.info("%s is not installed", name)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Creates tables + additive columns/indexes, then seeds the 8 assets (idempotent).
@@ -93,6 +105,7 @@ async def lifespan(app: FastAPI):
             seed_initial_readings(db)
     with SessionLocal() as db:
         seed_users(db)
+    load_shared_libraries()
     if os.getenv("COPILOT_WARMUP", "true").lower() != "false":
         # Background thread: loading the embedding model takes a few seconds
         threading.Thread(target=copilot_warm_up, name="copilot-warmup", daemon=True).start()
