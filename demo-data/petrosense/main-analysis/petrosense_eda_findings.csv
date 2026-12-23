@@ -1,0 +1,9 @@
+Area,Key Finding
+Dataset Overview,"16,128 records across 8 assets, covering multiple sensor measurements."
+Data Quality,Missing values are present in several sensor columns. Missingness varies across asset types.
+Sensor Behaviour,"Fault-labelled records show 49.46% higher temperature, 69.43% higher vibration and 16.14% higher power. Pressure and flow rate are lower by 23.35% and 9.26%, respectively."
+Correlation Analysis,Sensor relationships vary across assets. Positive and negative correlations were identified between different sensor measurements.
+Fault Distribution,"1,840 fault records were identified across 6 fault categories."
+Fault Severity,Fault-labelled records have an average severity score of approximately 0.75. Normal records have a severity score of 0.
+Anomaly Detection,"1,662 records are flagged as anomalous. Their average anomaly score is 0.801 compared with 0.067 for normal records."
+Asset-wise Fault Analysis,"H-301 has the highest fault count with 450 records, followed by P-102 with 330 and C-201 with 320."
